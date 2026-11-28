@@ -30,7 +30,8 @@ def db():
     conn = psycopg.connect(ADMIN_URL, dbname=name, autocommit=True)
     conn.execute(BOOTSTRAP)
     conn.execute("set search_path = public, extensions")
-    conn.execute((ROOT / "supabase/migrations/0001_init.sql").read_text())
+    for mig in sorted((ROOT / "supabase/migrations").glob("*.sql")):
+        conn.execute(mig.read_text())
     yield conn
     conn.close()
     with psycopg.connect(ADMIN_URL, autocommit=True) as admin:
