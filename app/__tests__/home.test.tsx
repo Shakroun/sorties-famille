@@ -1,0 +1,20 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { HomeScreen } from '../src/screens/HomeScreen';
+import { DEFAULT_PREFS } from '../src/lib/prefs';
+
+const mockFetch = jest.fn();
+jest.mock('../src/lib/api', () => ({ fetchEvents: (...a: any[]) => mockFetch(...a) }));
+jest.mock('../src/lib/prefs', () => {
+  const real = jest.requireActual('../src/lib/prefs');
+  return { ...real, loadPrefs: async () => ({ ...real.DEFAULT_PREFS, place: { label: 'Houilles', lat: 48.9, lon: 2.1 } }) };
+});
+jest.mock('../src/lib/activity', () => ({ logActivity: jest.fn() }));
+jest.mock('expo-router', () => ({ Link: ({ children }: any) => children, router: { push: jest.fn() } }));
+
+it('empty list shows widen button and refetches with radius+20', async () => {
+  mockFetch.mockResolvedValue([]);
+  await render(<HomeScreen />);
+  const btn = await screen.findByText(`Élargir à ${DEFAULT_PREFS.radiusKm + 20} km`);
+  fireEvent.press(btn);
+  await waitFor(() => expect(mockFetch).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), 50));
+});
