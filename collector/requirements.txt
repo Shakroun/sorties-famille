@@ -1,0 +1,7 @@
+requests>=2.32
+supabase>=2.0
+pywebpush>=2.0
+sendgrid>=6.11
+pytest>=8
+requests-mock>=1.12
+psycopg[binary]>=3.2

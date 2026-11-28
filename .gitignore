@@ -1,1 +1,9 @@
 .superpowers/
+.env
+*.env.local
+*.xlsx
+node_modules/
+__pycache__/
+.pytest_cache/
+app/dist/
+app/.expo/
