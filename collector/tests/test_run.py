@@ -53,3 +53,29 @@ def test_rows_have_geom_and_no_protected_fields():
     row = next(iter(client.store["events"].values()))
     assert row["geom"].startswith("SRID=4326;POINT(")
     assert "description_raw" not in row and "image_license_open" not in row
+
+
+def test_stale_rows_pruned_after_successful_source():
+    """Revue n°1 : événement annulé ou remplacé après une première collecte."""
+    import json
+    client = FakeClient()
+    data = json.loads((FIX / "openagenda_events.json").read_text())
+    with rm.Mocker() as m:
+        _mock(m)
+        run(CFG, client, requests.Session())
+        assert any(":101:" in k for k in client.store["events"])
+        data["events"][0]["status"] = 6  # l'atelier est annulé entre deux collectes
+        m.get("https://api.openagenda.com/v2/agendas/555/events", json=data)
+        run(CFG, client, requests.Session())
+    assert not any(":101:" in k for k in client.store["events"])
+
+
+def test_failed_source_keeps_its_rows():
+    client = FakeClient()
+    with rm.Mocker() as m:
+        _mock(m)
+        run(CFG, client, requests.Session())
+        before = {k for k in client.store["events"] if k.startswith("openagenda")}
+        _mock(m, oa_fail=True)
+        run(CFG, client, requests.Session())
+    assert before <= set(client.store["events"])

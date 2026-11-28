@@ -71,3 +71,34 @@ def test_geocode_failure_returns_none():
         assert geocode(None, "Nulle-part", None, requests.Session(), {}) is None
         m.get(GEO, status_code=500)
         assert geocode("x", "y", None, requests.Session(), {}) is None
+
+
+def test_openagenda_daily_opening_hours_treated_as_permanent():
+    """Revue n°2 : un lieu qui publie des horaires quotidiens sur des mois est écarté."""
+    from datetime import timedelta
+    start = datetime(2026, 11, 1, 9, tzinfo=timezone.utc)
+    timings = [{"begin": (start + timedelta(days=i)).isoformat(),
+                "end": (start + timedelta(days=i, hours=8)).isoformat()} for i in range(120)]
+    payload = {"events": [{"uid": 9, "title": {"fr": "Exposition dinosaures"}, "description": {"fr": "Pour enfants"},
+                           "timings": timings, "location": {"city": "Paris", "latitude": 48.85, "longitude": 2.35}}],
+               "after": None}
+    with rm.Mocker() as m:
+        m.get(OA, json=payload)
+        m.get(OA_AGENDA, json={"title": "Musée"})
+        events, _ = fetch_openagenda("555", "KEY", requests.Session(), now=NOW)
+    assert events == []
+
+
+def test_openagenda_two_week_holiday_workshop_kept():
+    from datetime import timedelta
+    start = datetime(2026, 12, 19, 9, tzinfo=timezone.utc)
+    timings = [{"begin": (start + timedelta(days=i)).isoformat(),
+                "end": (start + timedelta(days=i, hours=2)).isoformat()} for i in range(14)]
+    payload = {"events": [{"uid": 10, "title": {"fr": "Stage cirque"}, "description": {"fr": "Pour enfants"},
+                           "timings": timings, "location": {"city": "Houilles", "latitude": 48.92, "longitude": 2.18}}],
+               "after": None}
+    with rm.Mocker() as m:
+        m.get(OA, json=payload)
+        m.get(OA_AGENDA, json={"title": "Ville"})
+        events, _ = fetch_openagenda("555", "KEY", requests.Session(), now=NOW)
+    assert len(events) == 14

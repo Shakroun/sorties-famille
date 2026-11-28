@@ -16,13 +16,15 @@ from collector.dedupe import merge
 from collector.discover_agendas import load_uids
 from collector.sources.datatourisme import fetch_datatourisme
 from collector.sources.openagenda import fetch_openagenda
-from collector.store import upsert_events
+from collector.store import prune_stale, upsert_events
 
 log = logging.getLogger("collector")
 
 
 def run(cfg: dict, client, session) -> dict:
     now = cfg.get("now") or datetime.now(timezone.utc)
+    seen_at = datetime.now(timezone.utc)
+    succeeded: list[tuple[str, str]] = []  # (source, préfixe de source_id) collectés sans erreur
     geocache: dict = {}
     stats = {"fetched": 0, "kept": 0, "stored": 0, "errors": 0}
     kept = []
@@ -36,19 +38,23 @@ def run(cfg: dict, client, session) -> dict:
             continue
         stats["fetched"] += len(events)
         kept += [c for c in (classify(e, title) for e in events) if c]
+        succeeded.append(("openagenda", f"{uid}:"))
 
     if cfg.get("datatourisme_csv_url"):
         try:
             events = fetch_datatourisme(cfg["datatourisme_csv_url"], session, now=now, geocache=geocache)
             stats["fetched"] += len(events)
             kept += [c for c in (classify(e) for e in events) if c]
+            succeeded.append(("datatourisme", ""))
         except Exception as exc:
             log.error("DATAtourisme : %s", exc)
             stats["errors"] += 1
 
     merged = merge(kept)
     stats["kept"] = len(merged)
-    stats["stored"] = upsert_events(client, merged)
+    stats["stored"] = upsert_events(client, merged, seen_at)
+    for source, prefix in succeeded:
+        prune_stale(client, source, prefix, seen_at, now)
     return stats
 
 

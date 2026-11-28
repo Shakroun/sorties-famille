@@ -55,6 +55,8 @@ export const fr = {
     email: 'Votre e-mail',
     sendLink: 'Recevoir un lien de connexion',
     linkSent: 'Lien envoyé ! Ouvrez votre boîte mail.',
+    linkError: "Impossible d'envoyer le lien. Réessayez dans quelques minutes.",
+    deleteError: 'La suppression a échoué. Vos données sont intactes : réessayez plus tard.',
     weekly: 'Recevoir ma sélection du jeudi',
     enablePush: 'Activer les notifications',
     pushUnsupported: 'Notifications non disponibles sur cet appareil : vous la recevrez par e-mail.',

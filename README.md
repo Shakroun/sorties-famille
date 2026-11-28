@@ -21,3 +21,13 @@ Les secrets ne vont jamais dans le dépôt : voir `.env.example`.
 
 `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, `OPENAGENDA_KEY`, `DATATOURISME_CSV_URL`,
 `SENDGRID_API_KEY`, `EMAIL_FROM`, `OWNER_EMAIL`, `CONTACT_EMAIL`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `APP_URL`.
+
+## Réglages Supabase indispensables (sinon les testeurs ne reçoivent pas le lien de connexion)
+
+1. **Authentication → SMTP Settings** : activer un SMTP personnalisé (SendGrid : hôte `smtp.sendgrid.net`, port 587, utilisateur `apikey`, mot de passe = clé API SendGrid, expéditeur = `EMAIL_FROM`). L'envoi intégré de Supabase ne fonctionne que pour les membres du projet.
+2. **Authentication → URL Configuration** : mettre l'adresse du site en *Site URL* et ajouter `https://<compte>.github.io/sorties-famille/compte` dans *Redirect URLs*.
+3. **SQL Editor** : exécuter dans l'ordre `supabase/migrations/0001_init.sql`, `0002_weekly.sql`, `0003_review_fixes.sql`.
+
+## Limites connues (phase de test privée)
+
+- Les signalements ne sont pas protégés contre les abus : n'importe qui peut masquer un événement avec 3 signalements. Acceptable entre proches ; à durcir (limite par IP ou validation par le porteur) avant toute ouverture au public.

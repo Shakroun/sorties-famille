@@ -20,7 +20,7 @@ jest.mock('../src/lib/supabase', () => ({
   },
 }));
 jest.mock('../src/lib/push', () => ({ isPushSupported: () => false, subscribePush: async () => null }));
-jest.mock('../src/lib/sync', () => ({ syncPrefsToAccount: jest.fn().mockResolvedValue(undefined) }));
+jest.mock('../src/lib/sync', () => ({ onSignedIn: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('expo-router', () => ({ Link: ({ children }: any) => children, router: { replace: jest.fn() } }));
 
 it('notifications button hidden and email notice shown when push unsupported', async () => {
@@ -37,4 +37,16 @@ it('delete account calls rpc then clears local prefs', async () => {
   await waitFor(() => expect(mockRpc).toHaveBeenCalledWith('delete_my_account'));
   await waitFor(async () => expect(await AsyncStorage.getItem('prefs.v1')).toBeNull());
   expect(mockSignOut).toHaveBeenCalled();
+});
+
+it('failed deletion keeps the user signed in and shows an error', async () => {
+  mockRpc.mockResolvedValueOnce({ error: { message: 'boom' } });
+  mockSignOut.mockClear();
+  await AsyncStorage.setItem('prefs.v1', JSON.stringify({ birthYears: [2019] }));
+  await render(<CompteScreen />);
+  await fireEvent.press(await screen.findByText('Supprimer mon compte'));
+  await fireEvent.press(await screen.findByText('Confirmer la suppression'));
+  expect(await screen.findByText(/La suppression a échoué/)).toBeTruthy();
+  expect(mockSignOut).not.toHaveBeenCalled();
+  expect(await AsyncStorage.getItem('prefs.v1')).not.toBeNull();
 });

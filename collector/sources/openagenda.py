@@ -10,6 +10,8 @@ from collector.models import Event
 BASE = "https://api.openagenda.com/v2/agendas"
 HORIZON_DAYS = 60
 SKIP_STATUS = {4, 6}  # reporté, annulé
+PERMANENT_SPAN_DAYS = 90   # du premier au dernier créneau
+PERMANENT_MAX_TIMINGS = 30  # au-delà : horaires d'ouverture d'un lieu, pas un événement
 log = logging.getLogger(__name__)
 
 
@@ -26,6 +28,12 @@ def _dt(s: str) -> datetime:
 def _to_events(raw: dict, agenda_uid: str, now: datetime) -> list[Event]:
     if raw.get("status", 1) in SKIP_STATUS or raw.get("attendanceMode", 1) == 2:
         return []
+    timings = raw.get("timings") or []
+    if timings:
+        first = min(_dt(t["begin"]) for t in timings)
+        last = max(_dt(t["end"]) for t in timings)
+        if last - first >= timedelta(days=PERMANENT_SPAN_DAYS) or len(timings) >= PERMANENT_MAX_TIMINGS:
+            return []
     loc = raw.get("location") or {}
     age = raw.get("age") or {}
     img = raw.get("image") or {}
@@ -33,7 +41,7 @@ def _to_events(raw: dict, agenda_uid: str, now: datetime) -> list[Event]:
                                 _fr(raw.get("conditions"))) if p)
     url = raw.get("canonicalUrl") or f"https://openagenda.com/agendas/{agenda_uid}/events/{raw.get('slug') or raw['uid']}"
     out = []
-    for t in raw.get("timings") or []:
+    for t in timings:
         start, end = _dt(t["begin"]), _dt(t["end"])
         if end < now or start > now + timedelta(days=HORIZON_DAYS):
             continue

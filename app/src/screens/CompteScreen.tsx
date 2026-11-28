@@ -3,10 +3,10 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { colors } from '../constants/ui';
 import { fr } from '../i18n/fr';
-import { clearPrefs, loadPrefs } from '../lib/prefs';
+import { clearPrefs } from '../lib/prefs';
 import { isPushSupported, subscribePush } from '../lib/push';
 import { supabase } from '../lib/supabase';
-import { syncPrefsToAccount } from '../lib/sync';
+import { onSignedIn } from '../lib/sync';
 
 const BASE = process.env.EXPO_PUBLIC_BASE_URL ?? '';
 
@@ -17,12 +17,13 @@ export function CompteScreen() {
   const [weekly, setWeekly] = useState(true);
   const [pushOn, setPushOn] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null));
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null);
-      if (event === 'SIGNED_IN') loadPrefs().then(syncPrefsToAccount).catch(() => undefined);
+      if (event === 'SIGNED_IN') onSignedIn().catch(() => undefined);
     });
     return () => data.subscription.unsubscribe();
   }, []);
@@ -35,8 +36,9 @@ export function CompteScreen() {
 
   const sendLink = async () => {
     const origin = typeof window !== 'undefined' && window.location ? window.location.origin : '';
-    await supabase.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: `${origin}${BASE}/compte` } });
-    setSent(true);
+    const { error: err } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: `${origin}${BASE}/compte` } });
+    setSent(!err);
+    setError(err ? fr.account.linkError : null);
   };
 
   const toggleWeekly = async (v: boolean) => {
@@ -45,7 +47,8 @@ export function CompteScreen() {
   };
 
   const deleteAccount = async () => {
-    await supabase.rpc('delete_my_account');
+    const { error: err } = await supabase.rpc('delete_my_account');
+    if (err) { setError(fr.account.deleteError); setConfirmDelete(false); return; }
     await supabase.auth.signOut();
     await clearPrefs();
     setUser(null);
@@ -94,6 +97,7 @@ export function CompteScreen() {
           )}
         </View>
       )}
+      {error ? <Text style={styles.danger}>{error}</Text> : null}
       <Link href="/confidentialite"><Text style={styles.link}>{fr.account.privacy}</Text></Link>
     </ScrollView>
   );
