@@ -1,0 +1,3 @@
+id,label,type,theme,startdate,enddate,street,postalcode,city,insee,latitude,longitude,web,comment
+https://data.datatourisme.fr/1,Marché de Noël des enfants,FeteEtManifestation,Marché,2026-12-12,2026-12-14,Place de la Mairie,78500,Sartrouville,78586,48.937,2.164,https://ville.fr/noel,Animations et contes pour enfants. Entrée libre.
+https://data.datatourisme.fr/2,Carnaval 2026,FeteEtManifestation,Carnaval,2026-03-01,2026-03-01,,78800,Houilles,78311,48.92,2.18,https://ville.fr/carnaval,Défilé des enfants
