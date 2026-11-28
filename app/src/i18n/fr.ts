@@ -62,6 +62,7 @@ export const fr = {
     signOut: 'Se déconnecter',
     delete: 'Supprimer mon compte',
     deleteConfirm: 'Supprimer définitivement votre compte et vos données ?',
+    deleteConfirmButton: 'Confirmer la suppression',
     privacy: 'Confidentialité',
   },
 };

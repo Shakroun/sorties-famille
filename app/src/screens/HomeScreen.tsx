@@ -40,7 +40,7 @@ export function HomeScreen() {
     return (
       <View style={styles.center}>
         <Text style={styles.title}>{fr.home.title}</Text>
-        <Link href="/preferences" style={styles.button}>{fr.prefs.place}</Link>
+        <Link href="/preferences"><Text style={styles.button}>{fr.prefs.place}</Text></Link>
       </View>
     );
   }
