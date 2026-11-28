@@ -1,0 +1,55 @@
+from datetime import datetime, timezone
+from pathlib import Path
+
+import requests
+import requests_mock as rm
+
+from collector.run import run
+from collector.tests.fakes import FakeClient
+
+FIX = Path(__file__).parent / "fixtures"
+NOW = datetime(2026, 12, 3, 12, tzinfo=timezone.utc)
+CFG = {"openagenda_key": "K", "agendas": ["555"], "datatourisme_csv_url": "https://ex.org/dt.csv", "now": NOW}
+
+
+def _mock(m, oa_fail=False):
+    if oa_fail:
+        m.get("https://api.openagenda.com/v2/agendas/555/events", status_code=500)
+    else:
+        m.get("https://api.openagenda.com/v2/agendas/555/events", text=(FIX / "openagenda_events.json").read_text())
+    m.get("https://api.openagenda.com/v2/agendas/555", json={"title": "Ville de Houilles"})
+    m.get("https://ex.org/dt.csv", text=(FIX / "datatourisme_sample.csv").read_text())
+    m.get("https://api-adresse.data.gouv.fr/search/", json={"features": [{"geometry": {"coordinates": [2.16, 48.94]}}]})
+
+
+def test_rerun_idempotent_keeps_reports():
+    client = FakeClient()
+    with rm.Mocker() as m:
+        _mock(m)
+        first = run(CFG, client, requests.Session())
+        rows = client.store["events"]
+        assert first["stored"] == len(rows) > 0
+        some = next(iter(rows))
+        rows[some].update(hidden=True, report_count=3)
+        run(CFG, client, requests.Session())
+    assert len(client.store["events"]) == len(rows)
+    assert rows[some]["hidden"] is True and rows[some]["report_count"] == 3
+
+
+def test_one_source_failing_does_not_stop_run():
+    client = FakeClient()
+    with rm.Mocker() as m:
+        _mock(m, oa_fail=True)
+        stats = run(CFG, client, requests.Session())
+    assert stats["errors"] == 1
+    assert any(r["source"] == "datatourisme" for r in client.store["events"].values())
+
+
+def test_rows_have_geom_and_no_protected_fields():
+    client = FakeClient()
+    with rm.Mocker() as m:
+        _mock(m)
+        run(CFG, client, requests.Session())
+    row = next(iter(client.store["events"].values()))
+    assert row["geom"].startswith("SRID=4326;POINT(")
+    assert "description_raw" not in row and "image_license_open" not in row

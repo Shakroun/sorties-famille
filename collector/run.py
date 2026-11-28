@@ -1,0 +1,70 @@
+"""Collecte complète : sources → classement → doublons → Supabase.
+
+Usage (GitHub Actions) : python -m collector.run
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+from datetime import datetime, timezone
+
+import requests
+
+from collector.classify import classify
+from collector.dedupe import merge
+from collector.discover_agendas import load_uids
+from collector.sources.datatourisme import fetch_datatourisme
+from collector.sources.openagenda import fetch_openagenda
+from collector.store import upsert_events
+
+log = logging.getLogger("collector")
+
+
+def run(cfg: dict, client, session) -> dict:
+    now = cfg.get("now") or datetime.now(timezone.utc)
+    geocache: dict = {}
+    stats = {"fetched": 0, "kept": 0, "stored": 0, "errors": 0}
+    kept = []
+
+    for uid in cfg.get("agendas") or []:
+        try:
+            events, title = fetch_openagenda(uid, cfg["openagenda_key"], session, now=now, geocache=geocache)
+        except Exception as exc:
+            log.error("OpenAgenda %s : %s", uid, exc)
+            stats["errors"] += 1
+            continue
+        stats["fetched"] += len(events)
+        kept += [c for c in (classify(e, title) for e in events) if c]
+
+    if cfg.get("datatourisme_csv_url"):
+        try:
+            events = fetch_datatourisme(cfg["datatourisme_csv_url"], session, now=now, geocache=geocache)
+            stats["fetched"] += len(events)
+            kept += [c for c in (classify(e) for e in events) if c]
+        except Exception as exc:
+            log.error("DATAtourisme : %s", exc)
+            stats["errors"] += 1
+
+    merged = merge(kept)
+    stats["kept"] = len(merged)
+    stats["stored"] = upsert_events(client, merged)
+    return stats
+
+
+def main():
+    logging.basicConfig(level=logging.INFO)
+    from supabase import create_client
+
+    client = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
+    cfg = {
+        "openagenda_key": os.environ.get("OPENAGENDA_KEY", ""),
+        "agendas": load_uids() if os.environ.get("OPENAGENDA_KEY") else [],
+        "datatourisme_csv_url": os.environ.get("DATATOURISME_CSV_URL"),
+    }
+    stats = run(cfg, client, requests.Session())
+    print(json.dumps(stats))
+
+
+if __name__ == "__main__":
+    main()
