@@ -1,0 +1,59 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { addDays } from 'date-fns';
+import { parisWeekday } from './dates';
+
+export type Place = { label: string; insee?: string; lat: number; lon: number };
+
+export type Prefs = {
+  birthYears: number[];
+  maxPrice: number;
+  radiusKm: number;
+  categories: string[];
+  days: number[];
+  schoolHolidays: boolean;
+  place: Place | null;
+};
+
+export const DEFAULT_PREFS: Prefs = {
+  birthYears: [],
+  maxPrice: 15,
+  radiusKm: 30,
+  categories: [],
+  days: [6, 7],
+  schoolHolidays: false,
+  place: null,
+};
+
+const KEY = 'prefs.v1';
+
+export async function loadPrefs(): Promise<Prefs> {
+  try {
+    const raw = await AsyncStorage.getItem(KEY);
+    return raw ? { ...DEFAULT_PREFS, ...JSON.parse(raw) } : { ...DEFAULT_PREFS };
+  } catch {
+    return { ...DEFAULT_PREFS };
+  }
+}
+
+export async function savePrefs(p: Prefs): Promise<void> {
+  const clean: Prefs = {
+    birthYears: p.birthYears, maxPrice: p.maxPrice, radiusKm: p.radiusKm,
+    categories: p.categories, days: p.days, schoolHolidays: p.schoolHolidays, place: p.place,
+  };
+  await AsyncStorage.setItem(KEY, JSON.stringify(clean));
+}
+
+export async function clearPrefs(): Promise<void> {
+  await AsyncStorage.removeItem(KEY);
+}
+
+/** Vrai si l'événement chevauche au moins un des jours choisis (heure de Paris). Aucun jour choisi = tous. */
+export function matchesDays(e: { starts_at: string; ends_at: string }, days: number[]): boolean {
+  if (!days.length) return true;
+  const start = new Date(e.starts_at);
+  const end = new Date(e.ends_at);
+  for (let d = start, i = 0; d <= end && i < 62; d = addDays(d, 1), i++) {
+    if (days.includes(parisWeekday(d))) return true;
+  }
+  return days.includes(parisWeekday(end));
+}
