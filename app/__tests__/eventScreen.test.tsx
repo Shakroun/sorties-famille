@@ -30,6 +30,6 @@ it('report twice returns deja_signale', async () => {
 
 it('pressing source button logs source_click', async () => {
   await render(<EventScreen id="oa:1" />);
-  fireEvent.press(await screen.findByText("Voir sur le site de l'organisateur"));
+  await fireEvent.press(await screen.findByText("Voir sur le site de l'organisateur"));
   await waitFor(() => expect(mockLog).toHaveBeenCalledWith('source_click', 'oa:1'));
 });

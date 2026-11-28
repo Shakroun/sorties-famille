@@ -15,6 +15,6 @@ it('empty list shows widen button and refetches with radius+20', async () => {
   mockFetch.mockResolvedValue([]);
   await render(<HomeScreen />);
   const btn = await screen.findByText(`Élargir à ${DEFAULT_PREFS.radiusKm + 20} km`);
-  fireEvent.press(btn);
+  await fireEvent.press(btn);
   await waitFor(() => expect(mockFetch).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), 50));
 });
