@@ -1,8 +1,6 @@
 name: site-web
 on:
-  push:
-    branches: [main]
-  workflow_dispatch:
+  workflow_dispatch:   # à repasser sur "push: main" une fois GitHub Pages activé
 permissions:
   contents: read
   pages: write

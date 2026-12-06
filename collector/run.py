@@ -14,7 +14,7 @@ import requests
 from collector.classify import classify
 from collector.dedupe import merge
 from collector.discover_agendas import load_uids
-from collector.sources.datatourisme import fetch_datatourisme
+from collector.sources.datatourisme import fetch_datatourisme, resolve_csv_url
 from collector.sources.openagenda import fetch_openagenda
 from collector.store import prune_stale, upsert_events
 
@@ -40,9 +40,13 @@ def run(cfg: dict, client, session) -> dict:
         kept += [c for c in (classify(e, title) for e in events) if c]
         succeeded.append(("openagenda", f"{uid}:"))
 
-    if cfg.get("datatourisme_csv_url"):
+    if cfg.get("datatourisme_csv_url") is not False:
         try:
-            events = fetch_datatourisme(cfg["datatourisme_csv_url"], session, now=now, geocache=geocache)
+            url = cfg.get("datatourisme_csv_url") or resolve_csv_url(session)
+            if not url:
+                raise RuntimeError("export CSV des événements introuvable sur data.gouv.fr")
+            log.info("DATAtourisme : %s", url)
+            events = fetch_datatourisme(url, session, now=now, geocache=geocache)
             stats["fetched"] += len(events)
             kept += [c for c in (classify(e) for e in events) if c]
             succeeded.append(("datatourisme", ""))
@@ -66,7 +70,7 @@ def main():
     cfg = {
         "openagenda_key": os.environ.get("OPENAGENDA_KEY", ""),
         "agendas": load_uids() if os.environ.get("OPENAGENDA_KEY") else [],
-        "datatourisme_csv_url": os.environ.get("DATATOURISME_CSV_URL"),
+        "datatourisme_csv_url": os.environ.get("DATATOURISME_CSV_URL") or None,
     }
     stats = run(cfg, client, requests.Session())
     print(json.dumps(stats))

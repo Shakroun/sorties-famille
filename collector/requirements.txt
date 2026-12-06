@@ -1,5 +1,5 @@
 requests>=2.32
-supabase>=2.0
+supabase>=2.18
 pywebpush>=2.0
 sendgrid>=6.11
 pytest>=8

@@ -102,3 +102,27 @@ def test_openagenda_two_week_holiday_workshop_kept():
         m.get(OA_AGENDA, json={"title": "Ville"})
         events, _ = fetch_openagenda("555", "KEY", requests.Session(), now=NOW)
     assert len(events) == 14
+
+
+def test_datatourisme_official_format_one_event_per_period():
+    with rm.Mocker() as m:
+        m.get("https://ex.org/off.csv", text=(FIX / "datatourisme_official.csv").read_text())
+        events = fetch_datatourisme("https://ex.org/off.csv", requests.Session(), now=NOW)
+    titles = [e.title for e in events]
+    assert titles == ["Atelier contes de Noël pour enfants"] * 2   # l'expo d'un an est écartée
+    e = events[0]
+    assert (e.commune, e.postcode) == ("Sartrouville", "78500")
+    assert e.source_url == "https://ville.fr/contes"
+    assert e.starts_at.date().isoformat() == "2026-12-12"
+    assert e.id != events[1].id
+
+
+def test_datatourisme_csv_url_resolved_from_data_gouv_when_missing():
+    from collector.sources.datatourisme import resolve_csv_url
+    api = {"resources": [
+        {"title": "datatourisme-tour.csv", "format": "csv", "url": "https://ex.org/tour.csv"},
+        {"title": "datatourisme-fma.csv", "format": "csv", "url": "https://ex.org/fma.csv"},
+    ]}
+    with rm.Mocker() as m:
+        m.get("https://www.data.gouv.fr/api/1/datasets/5b598be088ee387c0c353714/", json=api)
+        assert resolve_csv_url(requests.Session()) == "https://ex.org/fma.csv"
