@@ -1,28 +1,52 @@
+import { Baloo2_600SemiBold, Baloo2_700Bold } from '@expo-google-fonts/baloo-2';
+import { NunitoSans_400Regular, NunitoSans_600SemiBold, NunitoSans_700Bold } from '@expo-google-fonts/nunito-sans';
+import { useFonts } from 'expo-font';
 import { Link, Stack } from 'expo-router';
-import { Text, View } from 'react-native';
-import { colors } from '../constants/ui';
+import { Pressable, Text, View } from 'react-native';
+import { LogoMark } from '../components/Logo';
+import { colors, fonts } from '../constants/ui';
 import { fr } from '../i18n/fr';
 
-function HeaderLinks() {
+function Brand() {
   return (
-    <View style={{ flexDirection: 'row', gap: 16, marginRight: 12 }}>
-      <Link href="/preferences"><Text style={{ fontSize: 20 }}>⚙️</Text></Link>
-      <Link href="/compte"><Text style={{ fontSize: 20 }}>👤</Text></Link>
+    <Link href="/" asChild>
+      <Pressable style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} accessibilityRole="link">
+        <LogoMark size={34} />
+        <Text style={{ fontFamily: fonts.display, fontSize: 21, color: colors.ink, marginTop: 3 }}>{fr.appName}</Text>
+      </Pressable>
+    </Link>
+  );
+}
+
+function HeaderLinks() {
+  const btn = { width: 40, height: 40, borderRadius: 20, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.line, alignItems: 'center' as const, justifyContent: 'center' as const };
+  return (
+    <View style={{ flexDirection: 'row', gap: 8, marginRight: 4 }}>
+      <Link href="/preferences" asChild>
+        <Pressable style={btn} accessibilityLabel={fr.prefs.title}><Text style={{ fontSize: 18 }}>⚙️</Text></Pressable>
+      </Link>
+      <Link href="/compte" asChild>
+        <Pressable style={btn} accessibilityLabel={fr.account.title}><Text style={{ fontSize: 18 }}>👤</Text></Pressable>
+      </Link>
     </View>
   );
 }
 
 export default function RootLayout() {
+  const [loaded] = useFonts({ Baloo2_600SemiBold, Baloo2_700Bold, NunitoSans_400Regular, NunitoSans_600SemiBold, NunitoSans_700Bold });
+  if (!loaded) return <View style={{ flex: 1, backgroundColor: colors.paper }} />;
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: colors.bg },
-        headerTintColor: colors.primary,
-        contentStyle: { backgroundColor: colors.bg },
+        headerStyle: { backgroundColor: colors.paper },
+        headerShadowVisible: false,
+        headerTintColor: colors.ink,
+        headerTitleStyle: { fontFamily: fonts.display, fontSize: 20, color: colors.ink },
+        contentStyle: { backgroundColor: colors.paper },
         headerRight: () => <HeaderLinks />,
       }}
     >
-      <Stack.Screen name="index" options={{ title: fr.appName }} />
+      <Stack.Screen name="index" options={{ headerTitle: () => <Brand />, title: fr.appName }} />
       <Stack.Screen name="event/[id]" options={{ title: '' }} />
     </Stack>
   );

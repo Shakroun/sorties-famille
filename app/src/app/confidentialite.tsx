@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 import { ScrollView, StyleSheet, Text } from 'react-native';
-import { colors } from '../constants/ui';
+import { colors, fonts } from '../constants/ui';
 
 const CONTACT = process.env.EXPO_PUBLIC_CONTACT_EMAIL ?? '';
 
@@ -26,7 +26,7 @@ export default function Confidentialite() {
 }
 
 const styles = StyleSheet.create({
-  pad: { padding: 20, gap: 14 },
-  h: { fontWeight: '700', color: colors.text },
-  p: { color: colors.text, lineHeight: 21 },
+  pad: { padding: 20, gap: 16, maxWidth: 720, width: '100%', alignSelf: 'center' },
+  h: { fontFamily: fonts.display, fontSize: 17, color: colors.ink },
+  p: { fontFamily: fonts.body, fontSize: 15, color: colors.ink, lineHeight: 23 },
 });

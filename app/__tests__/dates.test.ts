@@ -38,3 +38,11 @@ describe('childAges', () => {
     expect(childAges([2019, 2022], new Date('2026-12-03'))).toEqual([7, 4]);
   });
 });
+
+describe('fullDay / stubParts', () => {
+  it('formats a full French day in Paris time', () => {
+    const { fullDay, stubParts } = require('../src/lib/dates');
+    expect(fullDay('2026-12-06T22:30:00Z')).toBe('Dimanche 6 décembre');
+    expect(stubParts('2026-12-05T09:00:00Z')).toEqual({ weekday: 'sam.', day: '5', month: 'déc.' });
+  });
+});

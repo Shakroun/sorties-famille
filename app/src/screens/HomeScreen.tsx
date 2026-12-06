@@ -1,21 +1,24 @@
 import { Link } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
 import { EventCard } from '../components/EventCard';
-import { colors } from '../constants/ui';
+import { LogoMark } from '../components/Logo';
+import { catStyle, colors, fonts } from '../constants/ui';
 import { fr } from '../i18n/fr';
 import { logActivity } from '../lib/activity';
 import { fetchEvents, type EventItem } from '../lib/api';
-import { nextDaysWindow, weekendWindow } from '../lib/dates';
+import { dayKey, fullDay, nextDaysWindow, weekendWindow } from '../lib/dates';
 import { loadPrefs, type Prefs } from '../lib/prefs';
 
 type Mode = 'weekend' | 'next';
+const FILTERS = ['atelier', 'spectacle', 'fete', 'nature', 'culture', 'sport'];
 
 export function HomeScreen() {
   const [prefs, setPrefs] = useState<Prefs | null>(null);
   const [mode, setMode] = useState<Mode>('weekend');
   const [radius, setRadius] = useState<number | null>(null);
   const [events, setEvents] = useState<EventItem[] | null>(null);
+  const [filter, setFilter] = useState<string | null>(null);
   const [error, setError] = useState(false);
 
   useEffect(() => {
@@ -24,7 +27,7 @@ export function HomeScreen() {
   }, []);
 
   const load = useCallback(async () => {
-    if (!prefs || radius == null) return;
+    if (!prefs || radius == null || !prefs.place) return;
     setEvents(null); setError(false);
     const now = new Date();
     try {
@@ -36,42 +39,85 @@ export function HomeScreen() {
 
   useEffect(() => { load(); }, [load]);
 
+  const visible = useMemo(() => (events ?? []).filter((e) => !filter || e.category === filter), [events, filter]);
+  const sections = useMemo(() => {
+    const byDay = new Map<string, EventItem[]>();
+    for (const e of visible) {
+      const k = dayKey(e.starts_at);
+      byDay.set(k, [...(byDay.get(k) ?? []), e]);
+    }
+    return [...byDay.values()].map((data) => ({ title: fullDay(data[0].starts_at), data }));
+  }, [visible]);
+
   if (prefs && !prefs.place) {
     return (
-      <View style={styles.center}>
-        <Text style={styles.title}>{fr.home.title}</Text>
-        <Link href="/preferences"><Text style={styles.button}>{fr.prefs.place}</Text></Link>
+      <View style={styles.welcome}>
+        <LogoMark size={96} />
+        <Text style={styles.welcomeTitle}>{fr.home.welcomeTitle}</Text>
+        <Text style={styles.welcomeText}>{fr.home.welcomeText}</Text>
+        <Link href="/preferences" asChild>
+          <Pressable style={styles.cta}><Text style={styles.ctaText}>{fr.home.welcomeCta}</Text></Pressable>
+        </Link>
       </View>
     );
   }
 
-  return (
-    <View style={styles.screen}>
+  const header = (
+    <View>
       <Text style={styles.title}>{fr.home.title}</Text>
-      {prefs?.place ? <Text style={styles.sub}>📍 {prefs.place.label} · {radius} km</Text> : null}
-      <View style={styles.tabs}>
+      {prefs?.place ? <Text style={styles.sub}>{fr.home.around(prefs.place.label, radius ?? prefs.radiusKm)}</Text> : null}
+      <View style={styles.segment}>
         {(['weekend', 'next'] as Mode[]).map((m) => (
-          <Pressable key={m} onPress={() => setMode(m)} style={[styles.tab, mode === m && styles.tabOn]}>
-            <Text style={mode === m ? styles.tabTextOn : styles.tabText}>
+          <Pressable key={m} onPress={() => setMode(m)} style={[styles.segmentItem, mode === m && styles.segmentOn]} accessibilityState={{ selected: mode === m }}>
+            <Text style={[styles.segmentText, mode === m && styles.segmentTextOn]}>
               {m === 'weekend' ? fr.home.thisWeekend : fr.home.nextDays}
             </Text>
           </Pressable>
         ))}
       </View>
+      {events && events.length > 0 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+          <Pressable onPress={() => setFilter(null)} style={[styles.filter, !filter && styles.filterOn]}>
+            <Text style={[styles.filterText, !filter && styles.filterTextOn]}>{fr.home.all(events.length)}</Text>
+          </Pressable>
+          {FILTERS.filter((c) => events.some((e) => e.category === c)).map((c) => {
+            const s = catStyle(c);
+            const on = filter === c;
+            return (
+              <Pressable key={c} onPress={() => setFilter(on ? null : c)} style={[styles.filter, { backgroundColor: on ? s.color : s.tint }]}>
+                <Text style={styles.filterText}>{s.emoji} {fr.prefs.categoryNames[c]}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
+    </View>
+  );
+
+  return (
+    <View style={styles.screen}>
       {events == null ? (
-        <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} />
+        <View style={styles.pad}>{header}<ActivityIndicator style={{ marginTop: 48 }} color={colors.ink} /></View>
       ) : (
-        <FlatList
-          data={events}
+        <SectionList
+          contentContainerStyle={styles.pad}
+          sections={sections}
           keyExtractor={(e) => e.id}
+          ListHeaderComponent={header}
+          renderSectionHeader={({ section }) => <Text style={styles.day}>{section.title}</Text>}
           renderItem={({ item }) => <EventCard event={item} />}
+          stickySectionHeadersEnabled={false}
           ListEmptyComponent={
-            <View style={styles.center}>
-              <Text style={styles.sub}>{error ? fr.home.error : fr.home.empty}</Text>
+            <View style={styles.empty}>
+              <Text style={styles.emptyEmoji}>🎈</Text>
+              <Text style={styles.emptyTitle}>{error ? fr.home.error : fr.home.empty}</Text>
               {!error && radius != null ? (
-                <Pressable style={styles.button} onPress={() => setRadius(radius + 20)}>
-                  <Text style={styles.buttonText}>{fr.home.widen(radius + 20)}</Text>
-                </Pressable>
+                <>
+                  <Text style={styles.emptyText}>{fr.home.emptyHint}</Text>
+                  <Pressable style={styles.cta} onPress={() => setRadius(radius + 20)}>
+                    <Text style={styles.ctaText}>{fr.home.widen(radius + 20)}</Text>
+                  </Pressable>
+                </>
               ) : null}
             </View>
           }
@@ -82,15 +128,28 @@ export function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg, padding: 16 },
-  center: { alignItems: 'center', padding: 24, gap: 12 },
-  title: { fontSize: 22, fontWeight: '800', color: colors.text },
-  sub: { color: colors.muted, marginTop: 4, textAlign: 'center' },
-  tabs: { flexDirection: 'row', gap: 8, marginVertical: 14 },
-  tab: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: colors.primarySoft },
-  tabOn: { backgroundColor: colors.primary },
-  tabText: { color: colors.primary },
-  tabTextOn: { color: '#fff', fontWeight: '700' },
-  button: { backgroundColor: colors.primary, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, color: '#fff' },
-  buttonText: { color: '#fff', fontWeight: '700' },
+  screen: { flex: 1, backgroundColor: colors.paper },
+  pad: { padding: 18, paddingBottom: 40, maxWidth: 720, width: '100%', alignSelf: 'center' },
+  title: { fontFamily: fonts.display, fontSize: 30, lineHeight: 34, color: colors.ink },
+  sub: { fontFamily: fonts.body, fontSize: 15, color: colors.inkSoft, marginTop: 4 },
+  segment: { flexDirection: 'row', backgroundColor: '#E6ECFB', borderRadius: 999, padding: 4, marginTop: 16, alignSelf: 'flex-start' },
+  segmentItem: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999 },
+  segmentOn: { backgroundColor: colors.ink },
+  segmentText: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.ink },
+  segmentTextOn: { color: '#FFFFFF' },
+  filters: { gap: 8, paddingVertical: 14 },
+  filter: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.line },
+  filterOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  filterText: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.ink },
+  filterTextOn: { color: '#FFFFFF' },
+  day: { fontFamily: fonts.displaySemi, fontSize: 19, color: colors.ink, marginTop: 10, marginBottom: 8 },
+  empty: { alignItems: 'center', paddingVertical: 40, paddingHorizontal: 20, gap: 8 },
+  emptyEmoji: { fontSize: 48 },
+  emptyTitle: { fontFamily: fonts.display, fontSize: 20, color: colors.ink, textAlign: 'center' },
+  emptyText: { fontFamily: fonts.body, fontSize: 15, color: colors.inkSoft, textAlign: 'center', marginBottom: 8 },
+  cta: { backgroundColor: colors.ink, paddingHorizontal: 22, paddingVertical: 13, borderRadius: 999, marginTop: 8 },
+  ctaText: { fontFamily: fonts.bodyBold, color: '#FFFFFF', fontSize: 15 },
+  welcome: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 12, backgroundColor: colors.paper },
+  welcomeTitle: { fontFamily: fonts.display, fontSize: 28, lineHeight: 32, color: colors.ink, textAlign: 'center', marginTop: 8 },
+  welcomeText: { fontFamily: fonts.body, fontSize: 16, lineHeight: 23, color: colors.inkSoft, textAlign: 'center', maxWidth: 420 },
 });

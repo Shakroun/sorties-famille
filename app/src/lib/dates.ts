@@ -49,3 +49,26 @@ export function shortDay(iso: string): string {
 export function hourLabel(iso: string): string {
   return formatInTimeZone(new Date(iso), TZ, "HH'h'mm");
 }
+
+const DAY_NAMES = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+const MONTH_NAMES = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+/** « Samedi 12 décembre » (heure de Paris). */
+export function fullDay(iso: string): string {
+  const d = new Date(iso);
+  const name = DAY_NAMES[parisWeekday(d) - 1];
+  const day = Number(formatInTimeZone(d, TZ, 'd'));
+  const month = MONTH_NAMES[Number(formatInTimeZone(d, TZ, 'M')) - 1];
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)} ${day} ${month}`;
+}
+
+/** Morceaux pour la souche du ticket : « sam. », « 12 », « déc. ». */
+export function stubParts(iso: string): { weekday: string; day: string; month: string } {
+  const [weekday, day, month] = shortDay(iso).split(' ');
+  return { weekday: weekday.toLowerCase(), day, month };
+}
+
+/** Clé de regroupement par jour (Paris). */
+export function dayKey(iso: string): string {
+  return formatInTimeZone(new Date(iso), TZ, 'yyyy-MM-dd');
+}

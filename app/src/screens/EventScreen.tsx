@@ -1,11 +1,24 @@
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ageLabel, priceLabel } from '../components/EventCard';
-import { categoryEmoji, colors } from '../constants/ui';
+import { catStyle, colors, fonts } from '../constants/ui';
 import { fr } from '../i18n/fr';
 import { logActivity, reportEvent, type ReportReason } from '../lib/activity';
 import { fetchEvent, type EventItem } from '../lib/api';
-import { hourLabel, shortDay } from '../lib/dates';
+import { fullDay, hourLabel } from '../lib/dates';
+
+function Row({ icon, title, detail, onPress }: { icon: string; title: string; detail?: string | null; onPress?: () => void }) {
+  const content = (
+    <View style={styles.row}>
+      <View style={styles.rowIcon}><Text style={{ fontSize: 18 }}>{icon}</Text></View>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.rowTitle, onPress && styles.rowLink]}>{title}</Text>
+        {detail ? <Text style={styles.rowDetail}>{detail}</Text> : null}
+      </View>
+    </View>
+  );
+  return onPress ? <Pressable onPress={onPress} accessibilityRole="link">{content}</Pressable> : content;
+}
 
 export function EventScreen({ id, from }: { id: string; from?: string }) {
   const [event, setEvent] = useState<EventItem | null | undefined>(undefined);
@@ -19,49 +32,67 @@ export function EventScreen({ id, from }: { id: string; from?: string }) {
   }, [id, from]);
 
   if (event === undefined) return null;
-  if (event === null) return <Text style={styles.pad}>{fr.event.notFound}</Text>;
+  if (event === null) {
+    return (
+      <View style={styles.missing}>
+        <Text style={{ fontSize: 44 }}>🎈</Text>
+        <Text style={styles.missingText}>{fr.event.notFound}</Text>
+      </View>
+    );
+  }
 
-  const sameDay = shortDay(event.starts_at) === shortDay(event.ends_at);
-  const when = sameDay
-    ? `${shortDay(event.starts_at)} · ${hourLabel(event.starts_at)} – ${hourLabel(event.ends_at)}`
-    : `${shortDay(event.starts_at)} → ${shortDay(event.ends_at)}`;
-  const place = [event.address, event.postcode, event.commune].filter(Boolean).join(', ');
-  const mapQuery = encodeURIComponent(place || event.commune || '');
+  const cat = catStyle(event.category);
+  const sameDay = fullDay(event.starts_at) === fullDay(event.ends_at);
+  const when = sameDay ? fullDay(event.starts_at) : `${fullDay(event.starts_at)} au ${fullDay(event.ends_at).toLowerCase()}`;
+  const hours = sameDay ? `de ${hourLabel(event.starts_at)} à ${hourLabel(event.ends_at)}` : null;
+  const street = [event.address, [event.postcode, event.commune].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  const mapQuery = encodeURIComponent(street || event.commune || '');
 
   const report = async (reason: ReportReason) => {
-    const r = await reportEvent(event.id, reason);
-    setMessage(r === 'ok' ? fr.event.reported : fr.event.alreadyReported);
+    try {
+      const r = await reportEvent(event.id, reason);
+      setMessage(r === 'ok' ? fr.event.reported : fr.event.alreadyReported);
+    } catch {
+      setMessage(fr.event.reportError);
+    }
     setReporting(false);
   };
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.pad}>
-      <Text style={styles.emoji}>{categoryEmoji[event.category] ?? '✨'}</Text>
-      <Text style={styles.title}>{event.title}</Text>
-      <Text style={styles.line}>🗓️ {when}</Text>
-      {place ? (
-        <Pressable onPress={() => Linking.openURL(`https://www.openstreetmap.org/search?query=${mapQuery}`)}>
-          <Text style={[styles.line, styles.link]}>📍 {place} · {fr.event.map}</Text>
-        </Pressable>
-      ) : null}
-      <Text style={styles.line}>💶 {priceLabel(event)}   👧 {ageLabel(event)}</Text>
-      {event.organizer ? <Text style={styles.line}>{fr.event.organizer} {event.organizer}</Text> : null}
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <View style={[styles.hero, { backgroundColor: cat.tint }]}>
+        <View style={[styles.sticker, { backgroundColor: cat.color }]}><Text style={{ fontSize: 30 }}>{cat.emoji}</Text></View>
+        <View style={styles.heroTags}>
+          <Text style={[styles.tag, { backgroundColor: cat.color }]}>{cat.label}</Text>
+          {event.is_municipal ? <Text style={[styles.tag, styles.tagMairie]}>{fr.card.municipal}</Text> : null}
+        </View>
+        <Text style={styles.title}>{event.title}</Text>
+      </View>
+
+      <View style={styles.card}>
+        <Row icon="🗓️" title={when} detail={hours} />
+        {street ? <Row icon="📍" title={event.organizer || event.commune || ''} detail={`${street} · ${fr.event.map}`} onPress={() => Linking.openURL(`https://www.openstreetmap.org/search?query=${mapQuery}`)} /> : null}
+        <Row icon="💶" title={priceLabel(event)} />
+        <Row icon="🧒" title={ageLabel(event)} />
+      </View>
+
       {event.summary ? <Text style={styles.summary}>{event.summary}</Text> : null}
 
       <Pressable style={styles.primary} onPress={() => { logActivity('source_click', event.id); Linking.openURL(event.source_url); }}>
         <Text style={styles.primaryText}>{fr.event.source}</Text>
       </Pressable>
-      <Pressable style={styles.secondary} disabled={attended} onPress={() => { setAttended(true); logActivity('attended', event.id); }}>
+      <Pressable style={[styles.secondary, attended && styles.secondaryDone]} disabled={attended} onPress={() => { setAttended(true); logActivity('attended', event.id); }}>
         <Text style={styles.secondaryText}>{attended ? fr.event.attendedDone : fr.event.attended}</Text>
       </Pressable>
-      <Pressable onPress={() => setReporting(!reporting)}>
+
+      <Pressable onPress={() => setReporting(!reporting)} style={{ alignSelf: 'center', padding: 10 }}>
         <Text style={styles.reportLink}>{fr.event.report}</Text>
       </Pressable>
       {reporting ? (
-        <View style={{ gap: 6 }}>
+        <View style={styles.reasons}>
           {(Object.keys(fr.event.reasons) as ReportReason[]).map((r) => (
             <Pressable key={r} style={styles.reason} onPress={() => report(r)}>
-              <Text>{fr.event.reasons[r]}</Text>
+              <Text style={styles.reasonText}>{fr.event.reasons[r]}</Text>
             </Pressable>
           ))}
         </View>
@@ -72,18 +103,31 @@ export function EventScreen({ id, from }: { id: string; from?: string }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  pad: { padding: 20, gap: 8 },
-  emoji: { fontSize: 40 },
-  title: { fontSize: 22, fontWeight: '800', color: colors.text },
-  line: { color: colors.text, fontSize: 15 },
-  link: { color: colors.primary, textDecorationLine: 'underline' },
-  summary: { color: colors.muted, marginVertical: 8, lineHeight: 20 },
-  primary: { backgroundColor: colors.primary, padding: 14, borderRadius: 12, alignItems: 'center', marginTop: 8 },
-  primaryText: { color: '#fff', fontWeight: '700' },
-  secondary: { borderColor: colors.primary, borderWidth: 1, padding: 12, borderRadius: 12, alignItems: 'center' },
-  secondaryText: { color: colors.primary, fontWeight: '700' },
-  reportLink: { color: colors.muted, textAlign: 'center', marginTop: 12, textDecorationLine: 'underline' },
-  reason: { backgroundColor: '#fff', borderWidth: 1, borderColor: colors.border, padding: 10, borderRadius: 10 },
-  message: { color: colors.primary, textAlign: 'center', marginTop: 8 },
+  screen: { flex: 1, backgroundColor: colors.paper },
+  content: { padding: 18, paddingBottom: 48, gap: 14, maxWidth: 720, width: '100%', alignSelf: 'center' },
+  hero: { borderRadius: 24, padding: 20, gap: 12 },
+  sticker: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }] },
+  heroTags: { flexDirection: 'row', gap: 6 },
+  tag: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.ink, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
+  tagMairie: { backgroundColor: colors.ink, color: '#FFFFFF' },
+  title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 32, color: colors.ink },
+  card: { backgroundColor: colors.card, borderRadius: 20, borderWidth: 1, borderColor: colors.line, paddingVertical: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
+  rowIcon: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center' },
+  rowTitle: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink },
+  rowLink: { textDecorationLine: 'underline' },
+  rowDetail: { fontFamily: fonts.body, fontSize: 14, color: colors.inkSoft, marginTop: 1 },
+  summary: { fontFamily: fonts.body, fontSize: 16, lineHeight: 24, color: colors.ink, paddingHorizontal: 4 },
+  primary: { backgroundColor: colors.ink, paddingVertical: 15, borderRadius: 999, alignItems: 'center' },
+  primaryText: { fontFamily: fonts.bodyBold, fontSize: 16, color: '#FFFFFF' },
+  secondary: { backgroundColor: colors.sun, paddingVertical: 14, borderRadius: 999, alignItems: 'center' },
+  secondaryDone: { backgroundColor: '#DDF3EA' },
+  secondaryText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
+  reportLink: { fontFamily: fonts.body, fontSize: 14, color: colors.inkSoft, textDecorationLine: 'underline' },
+  reasons: { gap: 8 },
+  reason: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, padding: 12, borderRadius: 14 },
+  reasonText: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.ink },
+  message: { fontFamily: fonts.bodySemi, color: '#1D7A57', textAlign: 'center' },
+  missing: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 24, backgroundColor: colors.paper },
+  missingText: { fontFamily: fonts.bodySemi, fontSize: 16, color: colors.ink, textAlign: 'center' },
 });
