@@ -126,3 +126,13 @@ def test_datatourisme_csv_url_resolved_from_data_gouv_when_missing():
     with rm.Mocker() as m:
         m.get("https://www.data.gouv.fr/api/1/datasets/5b598be088ee387c0c353714/", json=api)
         assert resolve_csv_url(requests.Session()) == "https://ex.org/fma.csv"
+
+
+def test_datatourisme_falls_back_to_comma_when_sniffer_fails():
+    header = "Nom_du_POI,Categories_de_POI,Latitude,Longitude,Adresse_postale,Code_postal_et_commune,Periodes_regroupees,Createur_de_la_donnee,SIT_diffuseur,Date_de_mise_a_jour,Contacts_du_POI,Classements_du_POI,Description,URI_ID_du_POI\n"
+    long_desc = '"' + ("Atelier pour enfants, gratuit; " * 400) + '"'
+    row = f"Atelier,x,48.9,2.1,,78500#Sartrouville,2026-12-12<->2026-12-12,OT,SIT,2026-11-20,,,{long_desc},https://data.datatourisme.fr/1/z\n"
+    with rm.Mocker() as m:
+        m.get("https://ex.org/big.csv", text=header + row)
+        events = fetch_datatourisme("https://ex.org/big.csv", requests.Session(), now=NOW)
+    assert [e.title for e in events] == ["Atelier"]

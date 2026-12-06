@@ -81,7 +81,11 @@ def fetch_datatourisme(csv_url: str, session, now: datetime | None = None,
     r = session.get(csv_url, timeout=120)
     r.raise_for_status()
     text = r.content.decode("utf-8-sig") if isinstance(r.content, bytes) else r.text
-    dialect = csv.Sniffer().sniff(text[:5000], delimiters=",;\t")
+    first_line = text.split("\n", 1)[0]
+    try:
+        dialect = csv.Sniffer().sniff(first_line, delimiters=",;\t")
+    except csv.Error:
+        dialect = csv.excel  # format officiel : virgule
     events = []
     reader = csv.DictReader(io.StringIO(text), dialect=dialect)
     log.info("DATAtourisme : colonnes %s", reader.fieldnames)

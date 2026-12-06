@@ -62,3 +62,11 @@ def test_my_profile_returns_coordinates_of_current_user(db):
     row = db.execute("select commune, commune_insee, lat, lon, radius_km, birth_years from my_profile()").fetchone()
     db.execute("reset role")
     assert row[0] == "Houilles" and row[1] == "78311" and round(row[2], 2) == 48.92 and row[4] == 20 and row[5] == [2019]
+
+
+def test_service_role_can_write_events(db):
+    db.execute("set role service_role")
+    add_event(db, "svc")
+    n = db.execute("select count(*) from weekly_recipients()").fetchone()[0]
+    db.execute("reset role")
+    assert n == 0
