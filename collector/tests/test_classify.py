@@ -78,3 +78,8 @@ def test_classify_fills_fields_and_structured_values_win():
 def test_common_word_des_does_not_mean_children():
     assert classify(ev(title="Vente des livres", desc="Braderie des associations")) is None
     assert classify(ev(title="Lecture", desc="Dès 3 ans")) is not None
+
+
+def test_adult_max_age_means_no_maximum():
+    out = classify(ev(title="Atelier", age_min=8, age_max=99))
+    assert (out.age_min, out.age_max) == (8, None)

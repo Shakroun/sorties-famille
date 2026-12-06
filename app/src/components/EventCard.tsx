@@ -11,7 +11,11 @@ export function priceLabel(e: Pick<EventItem, 'is_free' | 'price_min'>): string 
   return `${String(e.price_min).replace('.', ',')} €`;
 }
 
+const ADULT_AGE = 18; // au-delà, l'âge maximum veut dire « pas de maximum » (OpenAgenda met souvent 99)
+
 export function ageLabel(e: Pick<EventItem, 'age_min' | 'age_max'>): string {
+  const max = e.age_max != null && e.age_max >= ADULT_AGE ? null : e.age_max;
+  e = { age_min: e.age_min, age_max: max };
   if (e.age_min != null && e.age_max != null) return fr.card.range(e.age_min, e.age_max);
   if (e.age_min != null) return fr.card.from(e.age_min);
   if (e.age_max != null) return fr.card.upTo(e.age_max);

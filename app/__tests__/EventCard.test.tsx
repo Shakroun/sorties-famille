@@ -21,3 +21,8 @@ it('shows Mairie badge when is_municipal', async () => {
   await render(<EventCard event={makeEvent({ is_municipal: true })} />);
   expect(screen.getByText('Mairie')).toBeTruthy();
 });
+
+it('treats an adult max age (99) as no maximum', async () => {
+  await render(<EventCard event={makeEvent({ age_min: 8, age_max: 99 })} />);
+  expect(screen.getByText('Dès 8 ans')).toBeTruthy();
+});

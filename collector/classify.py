@@ -112,6 +112,8 @@ def classify(e: Event, agenda_title: str = "") -> Event | None:
     age_min, age_max = e.age_min, e.age_max
     if age_min is None and age_max is None:
         age_min, age_max = extract_age(f"{e.title} {e.description_raw}")
+    if age_max is not None and age_max >= 18:  # « 99 ans » = pas d'âge maximum
+        age_max = None
     price_min, is_free = e.price_min, e.is_free
     if price_min is None and is_free is None:
         price_min, is_free = extract_price(f"{e.title} {e.description_raw}")
