@@ -1,16 +1,28 @@
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { SvgXml } from 'react-native-svg';
 
-/** Le ballon-épingle : « près de chez vous » + « sortie en famille ». Sa ficelle dessine le S de « Sorties ». */
+/** « La balade » : un parent et son enfant en sortie ; le pan de l'écharpe qui vole au vent dessine le S de « Sorties ». */
+const LOGO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs><clipPath id="r"><rect width="512" height="512" rx="116"/></clipPath></defs>
+  <g clip-path="url(#r)">
+  <rect width="512" height="512" fill="#0E6E73"/>
+  <circle cx="96" cy="96" r="26" fill="#FFD166"/>
+  <path d="M0 420 C 90 406, 170 430, 256 420 S 420 406, 512 420 V 512 H 0 Z" fill="#0B5A5E"/>
+  <circle cx="170" cy="150" r="34" fill="#FFFFFF"/>
+  <path d="M170 192 C 132 192, 122 226, 122 256 L 122 330 L 218 330 L 218 256 C 218 226, 208 192, 170 192 Z" fill="#FFFFFF"/>
+  <rect x="132" y="320" width="28" height="100" rx="14" fill="#FFFFFF"/><rect x="182" y="320" width="28" height="100" rx="14" fill="#FFFFFF"/>
+  <path d="M214 262 C 232 290, 252 300, 278 298" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round"/>
+  <circle cx="306" cy="242" r="26" fill="#FFFFFF"/>
+  <path d="M306 274 C 278 274, 272 298, 272 318 L 272 360 L 340 360 L 340 318 C 340 298, 334 274, 306 274 Z" fill="#FFFFFF"/>
+  <rect x="278" y="352" width="22" height="68" rx="11" fill="#FFFFFF"/><rect x="312" y="352" width="22" height="68" rx="11" fill="#FFFFFF"/>
+  <!-- écharpe : tour de cou, bout qui retombe, pan qui vole (le S) -->
+  <path d="M326.5 283.9 L330.2 284.7 L333.9 285.3 L337.6 285.9 L341.3 286.3 L344.9 286.7 L348.4 286.8 L351.9 286.9 L355.3 286.9 L358.6 286.7 L361.9 286.5 L365.1 286.1 L368.2 285.6 L371.2 285.0 L374.2 284.3 L377.0 283.5 L379.8 282.6 L382.5 281.6 L385.1 280.5 L387.6 279.3 L390.0 278.0 L392.2 276.6 L394.4 275.0 L396.5 273.3 L398.4 271.6 L400.2 269.6 L401.9 267.6 L403.4 265.4 L404.7 263.1 L405.8 260.7 L406.6 258.1 L407.3 255.5 L407.6 252.7 L407.8 250.0 L407.6 247.2 L407.1 244.4 L406.4 241.6 L405.5 238.9 L404.3 236.2 L402.8 233.6 L401.4 231.4 L400.3 229.7 L399.6 228.4 L399.0 227.1 L398.5 225.9 L398.1 224.7 L397.8 223.6 L397.6 222.5 L397.5 221.5 L397.5 220.5 L397.5 219.6 L397.6 218.7 L397.8 217.8 L398.0 217.0 L398.3 216.2 L398.7 215.4 L399.1 214.6 L399.6 213.8 L400.1 213.0 L400.7 212.2 L401.5 211.4 L402.3 210.6 L403.2 209.8 L404.2 209.1 L405.3 208.3 L406.6 207.5 L407.9 206.7 L409.4 206.0 L411.0 205.3 L412.7 204.6 L414.6 204.0 L416.6 203.4 L418.7 202.9 L420.9 202.4 L423.2 202.0 L425.7 201.6 L428.3 201.3 L431.1 201.1 L433.9 201.0 L436.9 201.0 L440.2 201.0 L439.8 171.0 L436.0 171.1 L432.1 171.4 L428.4 171.8 L424.7 172.3 L421.1 172.9 L417.6 173.6 L414.3 174.4 L411.0 175.3 L407.9 176.4 L404.8 177.5 L401.9 178.7 L399.1 180.1 L396.4 181.5 L393.8 183.1 L391.4 184.7 L389.0 186.5 L386.8 188.4 L384.7 190.3 L382.8 192.4 L381.0 194.6 L379.4 196.8 L377.9 199.2 L376.6 201.6 L375.5 204.1 L374.6 206.6 L373.8 209.2 L373.3 211.9 L372.9 214.6 L372.8 217.3 L372.8 219.9 L373.0 222.6 L373.4 225.3 L374.0 227.9 L374.8 230.5 L375.7 233.0 L376.8 235.5 L378.1 238.0 L379.5 240.3 L381.1 242.6 L382.6 244.6 L383.7 246.0 L384.3 247.0 L384.9 247.9 L385.3 248.7 L385.6 249.5 L385.8 250.2 L386.0 250.9 L386.1 251.5 L386.1 252.2 L386.1 252.8 L385.9 253.5 L385.7 254.3 L385.4 255.1 L385.0 255.9 L384.4 256.8 L383.7 257.7 L382.9 258.6 L381.9 259.6 L380.8 260.6 L379.5 261.5 L378.1 262.4 L376.6 263.4 L374.9 264.2 L373.1 265.1 L371.1 265.9 L369.1 266.6 L366.9 267.3 L364.6 267.9 L362.2 268.4 L359.7 268.9 L357.1 269.2 L354.3 269.5 L351.5 269.7 L348.6 269.8 L345.7 269.8 L342.6 269.7 L339.5 269.5 L336.3 269.2 L333.0 268.7 L329.5 268.1 Z" fill="#FF8A3D"/>
+  <g stroke="#FFB27A" stroke-width="3"><line x1="374.2" y1="284.3" x2="369.1" y2="266.6"/><line x1="406.6" y1="258.1" x2="386.1" y2="252.8"/><line x1="397.8" y1="223.6" x2="374.8" y2="230.5"/><line x1="403.2" y1="209.8" x2="384.7" y2="190.3"/></g>
+  <g stroke="#FF8A3D" stroke-width="3.5" stroke-linecap="round"><line x1="439.7" y1="176.0" x2="451.7" y2="175.7"/><line x1="439.9" y1="182.5" x2="451.9" y2="182.1"/><line x1="440.1" y1="189.5" x2="452.1" y2="189.1"/><line x1="440.3" y1="196.0" x2="452.3" y2="195.6"/></g>
+  <rect x="282" y="266" width="52" height="18" rx="9" fill="#FF8A3D"/>
+  <path d="M314 282 L 322 316" stroke="#FF8A3D" stroke-width="14" stroke-linecap="round"/>
+  </g>
+</svg>`;
+
 export function LogoMark({ size = 32 }: { size?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 512 512" accessibilityLabel="Sorties en famille">
-      <Rect width={512} height={512} rx={116} fill="#1E2A5A" />
-      <Path d="M256 318 C 200 318, 192 352, 222 366 C 252 380, 302 382, 302 418 C 302 456, 232 460, 206 436" fill="none" stroke="#FFFFFF" strokeWidth={20} strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M256 48 C 178 48, 124 104, 124 176 C 124 240, 182 272, 256 312 C 330 272, 388 240, 388 176 C 388 104, 334 48, 256 48 Z" fill="#FFC73A" />
-      <Path d="M242 306 L 270 306 L 264 326 L 248 326 Z" fill="#FF6B4A" />
-      <Circle cx={256} cy={172} r={50} fill="#FFFFFF" />
-      <Path d="M256 140 l 10 20 22 3 -16 16 4 22 -20 -11 -20 11 4 -22 -16 -16 22 -3 Z" fill="#FF6B4A" />
-      <Path d="M178 140 C 186 112, 208 92, 234 86" fill="none" stroke="#FFE7A3" strokeWidth={14} strokeLinecap="round" />
-    </Svg>
-  );
+  return <SvgXml xml={LOGO} width={size} height={size} accessibilityLabel="Sorties en famille" />;
 }

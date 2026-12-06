@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 const dist = process.argv[2] ?? 'dist';
 const base = process.env.EXPO_PUBLIC_BASE_URL ?? '';
-const head = `<link rel="manifest" href="${base}/manifest.json"/><link rel="apple-touch-icon" href="${base}/icon-192.png"/><meta name="theme-color" content="#2E7D6B"/><meta name="apple-mobile-web-app-capable" content="yes"/>`;
+const head = `<link rel="manifest" href="${base}/manifest.json"/><link rel="apple-touch-icon" href="${base}/icon-192.png"/><meta name="theme-color" content="#0E6E73"/><meta name="apple-mobile-web-app-capable" content="yes"/>`;
 
 function walk(dir) {
   for (const f of readdirSync(dir)) {
