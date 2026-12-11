@@ -6,12 +6,12 @@ const CONTACT = process.env.EXPO_PUBLIC_CONTACT_EMAIL ?? '';
 
 const SECTIONS: [string, string][] = [
   ['Responsable du traitement', 'Slim Chakroun, à titre personnel, dans le cadre d\'une phase de test privée.'],
-  ['Données traitées', 'Aucune adresse e-mail. Si vous activez la sélection du jeudi : un profil anonyme avec les années de naissance des enfants (jamais leur nom), la commune choisie (jamais votre adresse exacte), vos préférences de sortie et l\'abonnement aux notifications de cet appareil. Pour tout le monde : des compteurs d\'usage anonymes (visites, clics, « J\'y suis allé »).'],
-  ['Finalités', 'Vous proposer des sorties adaptées, vous envoyer la notification du jeudi si vous l\'avez demandée, et mesurer si le service est utile.'],
+  ['Données traitées', 'Si vous créez un compte : votre adresse e-mail (uniquement pour vous envoyer le lien de connexion), les années de naissance des enfants (jamais leur nom), la commune choisie (jamais votre adresse exacte), vos préférences de sortie et l\'abonnement aux notifications de vos appareils. Pour tout le monde : des compteurs d\'usage anonymes (visites, clics, « J\'y suis allé »).'],
+  ['Finalités', 'Vous proposer des sorties adaptées, vous connecter, vous envoyer la notification du jeudi si vous l\'avez activée (jamais par e-mail), et mesurer si le service est utile.'],
   ['Position', 'Votre position n\'est utilisée qu\'au moment où vous la demandez, et elle est immédiatement ramenée au centre de votre commune. Aucun suivi en arrière-plan.'],
-  ['Durée de conservation', 'Jusqu\'à ce que vous appuyiez sur « Ne plus recevoir la sélection », qui efface le profil. Sans sélection du jeudi, vos préférences restent uniquement sur votre téléphone.'],
+  ['Durée de conservation', 'Jusqu\'à la suppression de votre compte. Sans compte, vos préférences restent uniquement sur votre téléphone.'],
   ['Partage', 'Aucune vente ni partage de vos données. Aucune publicité, aucun outil de suivi tiers.'],
-  ['Vos droits', `Vous pouvez effacer votre profil à tout moment depuis « Ma sélection du jeudi ». Pour exercer vos droits d'accès, de rectification ou d'opposition : ${CONTACT || 'contactez le responsable du traitement'}.`],
+  ['Vos droits', `Vous pouvez supprimer votre compte à tout moment depuis « Mon compte ». Pour exercer vos droits d'accès, de rectification ou d'opposition : ${CONTACT || 'contactez le responsable du traitement'}.`],
 ];
 
 export default function Confidentialite() {
