@@ -8,7 +8,6 @@ import { isPushSupported, subscribePush } from '../lib/push';
 import { supabase } from '../lib/supabase';
 import { onSignedIn } from '../lib/sync';
 
-const BASE = process.env.EXPO_PUBLIC_BASE_URL ?? '';
 type User = { id: string; email?: string };
 type Push = 'loading' | 'off' | 'on' | 'working';
 
@@ -16,7 +15,8 @@ type Push = 'loading' | 'off' | 'on' | 'working';
 export function CompteScreen() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [email, setEmail] = useState('');
-  const [sent, setSent] = useState(false);
+  const [codeSent, setCodeSent] = useState(false);
+  const [code, setCode] = useState('');
   const [push, setPush] = useState<Push>('loading');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -37,12 +37,21 @@ export function CompteScreen() {
       .then(({ data }) => setPush((data as any)?.push_subscription ? 'on' : 'off'), () => setPush('off'));
   }, [user]);
 
-  const sendLink = async () => {
+  // Code à 6 chiffres plutôt qu'un lien : la connexion se fait dans l'application elle-même
+  // (sur iPhone, un lien s'ouvrirait dans Safari, qui ne partage pas sa mémoire avec l'appli installée).
+  const sendCode = async () => {
     setMessage(null);
-    const origin = typeof window !== 'undefined' && window.location ? window.location.origin : '';
-    const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: `${origin}${BASE}/compte` } });
-    setSent(!error);
-    if (error) setMessage(fr.account.linkError);
+    const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true } });
+    setCodeSent(!error);
+    if (error) setMessage(fr.account.codeError);
+  };
+
+  const verifyCode = async () => {
+    setMessage(null);
+    const { data, error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
+    if (error || !data?.session) return setMessage(fr.account.codeInvalid);
+    setUser(data.session.user);
+    onSignedIn().catch(() => undefined);
   };
 
   const enablePush = async () => {
@@ -86,10 +95,20 @@ export function CompteScreen() {
           <Text style={styles.h}>{fr.account.signInTitle}</Text>
           <Text style={styles.muted}>{fr.account.signInPitch}</Text>
           <TextInput placeholderTextColor="#9AA7C7" style={styles.input} placeholder={fr.account.email} autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
-          <Pressable style={styles.primary} onPress={sendLink} disabled={!email.includes('@')}>
-            <Text style={styles.primaryText}>{fr.account.sendLink}</Text>
-          </Pressable>
-          {sent ? <Text style={styles.ok}>{fr.account.linkSent}</Text> : null}
+          {!codeSent ? (
+            <Pressable style={styles.primary} onPress={sendCode} disabled={!email.includes('@')}>
+              <Text style={styles.primaryText}>{fr.account.sendCode}</Text>
+            </Pressable>
+          ) : (
+            <>
+              <Text style={styles.ok}>{fr.account.codeSent}</Text>
+              <TextInput placeholderTextColor="#9AA7C7" style={[styles.input, styles.code]} placeholder={fr.account.codePlaceholder} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} value={code} onChangeText={setCode} />
+              <Pressable style={styles.primary} onPress={verifyCode} disabled={code.trim().length < 6}>
+                <Text style={styles.primaryText}>{fr.account.verify}</Text>
+              </Pressable>
+              <Pressable onPress={() => { setCodeSent(false); setCode(''); }}><Text style={styles.link}>{fr.account.changeEmail}</Text></Pressable>
+            </>
+          )}
         </View>
       ) : (
         <>
@@ -144,6 +163,7 @@ const styles = StyleSheet.create({
   h: { fontFamily: fonts.display, fontSize: 20, color: colors.ink },
   value: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
   muted: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.inkSoft },
+  code: { fontFamily: fonts.display, fontSize: 24, letterSpacing: 8, textAlign: 'center' },
   input: { fontFamily: fonts.body, fontSize: 15, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.paper, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 11, color: colors.ink },
   hint: { backgroundColor: colors.paper, borderRadius: 14, padding: 12, gap: 6 },
   hintTitle: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink },

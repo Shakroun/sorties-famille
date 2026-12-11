@@ -5,6 +5,7 @@ import { CompteScreen } from '../src/screens/CompteScreen';
 const mockRpc = jest.fn().mockResolvedValue({ error: null });
 const mockSignOut = jest.fn().mockResolvedValue({});
 const mockOtp = jest.fn().mockResolvedValue({ error: null });
+const mockVerify = jest.fn();
 const mockUpdate = jest.fn().mockResolvedValue({ error: null });
 let mockSession: any = null;
 let mockProfileSub: any = null;
@@ -19,6 +20,7 @@ jest.mock('../src/lib/supabase', () => ({
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => undefined } } }),
       signOut: (...a: any[]) => mockSignOut(...a),
       signInWithOtp: (...a: any[]) => mockOtp(...a),
+      verifyOtp: (...a: any[]) => mockVerify(...a),
     },
     from: () => ({
       select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { push_subscription: mockProfileSub } }) }) }),
@@ -38,21 +40,36 @@ beforeEach(() => {
   AsyncStorage.clear();
 });
 
-it('signed out: asks for an e-mail and sends a login link', async () => {
+it('signed out: sends a 6-digit code by e-mail, then signs in inside the app with that code', async () => {
+  mockVerify.mockImplementation(async () => { mockSession = { user: { id: 'u1', email: 'a@b.fr' } }; return { data: { session: mockSession, user: mockSession.user }, error: null }; });
   await render(<CompteScreen />);
   await fireEvent.changeText(await screen.findByPlaceholderText('Votre e-mail'), 'a@b.fr');
-  await fireEvent.press(screen.getByText('Recevoir un lien de connexion'));
+  await fireEvent.press(screen.getByText('Recevoir mon code'));
   await waitFor(() => expect(mockOtp).toHaveBeenCalledWith(expect.objectContaining({ email: 'a@b.fr' })));
-  expect(await screen.findByText(/Lien envoyé/)).toBeTruthy();
-  expect(screen.queryByText('Activer les notifications')).toBeNull();
+  await fireEvent.changeText(await screen.findByPlaceholderText('Code à 6 chiffres'), '123456');
+  await fireEvent.press(screen.getByText('Me connecter'));
+  await waitFor(() => expect(mockVerify).toHaveBeenCalledWith({ email: 'a@b.fr', token: '123456', type: 'email' }));
+  expect(await screen.findByText('a@b.fr')).toBeTruthy();
 });
 
-it('login link error is shown instead of "lien envoyé"', async () => {
+it('wrong code shows an error and stays on the code step', async () => {
+  mockVerify.mockResolvedValue({ data: {}, error: { message: 'Token has expired or is invalid' } });
+  await render(<CompteScreen />);
+  await fireEvent.changeText(await screen.findByPlaceholderText('Votre e-mail'), 'a@b.fr');
+  await fireEvent.press(screen.getByText('Recevoir mon code'));
+  await fireEvent.changeText(await screen.findByPlaceholderText('Code à 6 chiffres'), '000000');
+  await fireEvent.press(screen.getByText('Me connecter'));
+  expect(await screen.findByText(/Code incorrect ou expiré/)).toBeTruthy();
+  expect(screen.getByPlaceholderText('Code à 6 chiffres')).toBeTruthy();
+});
+
+it('code sending error is shown and the code step does not open', async () => {
   mockOtp.mockResolvedValueOnce({ error: { message: 'rate limit' } });
   await render(<CompteScreen />);
   await fireEvent.changeText(await screen.findByPlaceholderText('Votre e-mail'), 'a@b.fr');
-  await fireEvent.press(screen.getByText('Recevoir un lien de connexion'));
-  expect(await screen.findByText(/Impossible d'envoyer le lien/)).toBeTruthy();
+  await fireEvent.press(screen.getByText('Recevoir mon code'));
+  expect(await screen.findByText(/Impossible d'envoyer le code/)).toBeTruthy();
+  expect(screen.queryByPlaceholderText('Code à 6 chiffres')).toBeNull();
 });
 
 it('signed in: enabling notifications subscribes this phone — the weekly selection is never e-mailed', async () => {
