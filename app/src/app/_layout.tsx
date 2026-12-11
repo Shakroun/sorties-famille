@@ -26,7 +26,7 @@ function HeaderLinks() {
         <Pressable style={btn} accessibilityLabel={fr.prefs.title}><Text style={{ fontSize: 18 }}>⚙️</Text></Pressable>
       </Link>
       <Link href="/compte" asChild>
-        <Pressable style={btn} accessibilityLabel={fr.account.title}><Text style={{ fontSize: 18 }}>👤</Text></Pressable>
+        <Pressable style={btn} accessibilityLabel={fr.account.title}><Text style={{ fontSize: 18 }}>🔔</Text></Pressable>
       </Link>
     </View>
   );
