@@ -11,6 +11,9 @@ jest.mock('../src/lib/prefs', () => {
   return { ...real, loadPrefs: async () => ({ ...real.DEFAULT_PREFS, place: { label: 'Houilles', lat: 48.9, lon: 2.1 }, ...mockPrefsOver }) };
 });
 jest.mock('../src/components/FeedbackCard', () => ({ FeedbackCard: () => null }));
+jest.mock('../src/components/EventsMap', () => ({
+  EventsMap: ({ events, center }: any) => { const { Text: T } = require('react-native'); return <T>{`Carte : ${events.length} sorties autour de ${center.label}`}</T>; },
+}));
 jest.mock('../src/lib/activity', () => ({ logActivity: jest.fn() }));
 jest.mock('../src/lib/supabase', () => ({ supabase: { auth: { getSession: async () => ({ data: { session: { user: { id: 'u1' } } } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => undefined } } }) } } }));
 jest.mock('../src/lib/sync', () => ({ onSignedIn: jest.fn() }));
@@ -88,4 +91,20 @@ it('no saved places: no place switch is shown', async () => {
   await render(<HomeScreen />);
   await screen.findByText(/Autour de Houilles/);
   expect(screen.queryByText('🏠 Houilles')).toBeNull();
+});
+
+it('Map view shows the same (filtered) outings around the chosen place, and back to the list', async () => {
+  const { makeEvent } = require('../test-utils/makeEvent');
+  mockFetch.mockResolvedValue([
+    makeEvent({ id: 'a', title: 'Conte de Noël', is_free: true }),
+    makeEvent({ id: 'b', title: 'Balade à poney', is_free: false, price_min: 6 }),
+  ]);
+  await render(<HomeScreen />);
+  await screen.findByText('Balade à poney');
+  await fireEvent.press(screen.getByText('🆓 Gratuit'));
+  await fireEvent.press(screen.getByText('🗺️ Carte'));
+  expect(await screen.findByText('Carte : 1 sorties autour de Houilles')).toBeTruthy();
+  expect(screen.queryByText('Conte de Noël')).toBeNull();
+  await fireEvent.press(screen.getByText('📋 Liste'));
+  expect(await screen.findByText('Conte de Noël')).toBeTruthy();
 });

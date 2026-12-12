@@ -1,0 +1,7 @@
+.sef-pop { display: flex; flex-direction: column; gap: 6px; font-family: 'Nunito Sans', system-ui, sans-serif; }
+.sef-pop-item { display: flex; flex-direction: column; gap: 2px; text-align: left; background: #F7F9FE; border: 1px solid #DCE3F5; border-radius: 10px; padding: 8px 10px; cursor: pointer; color: #1E2A5A; font: inherit; }
+.sef-pop-item:hover, .sef-pop-item:focus-visible { border-color: #1E2A5A; outline: none; }
+.sef-pop-item strong { font-size: 14px; line-height: 1.25; }
+.sef-pop-item span { font-size: 12px; color: #56618A; }
+.sef-pop-more { font-size: 12px; color: #56618A; padding: 2px 4px; }
+.leaflet-container { font-family: 'Nunito Sans', system-ui, sans-serif; }

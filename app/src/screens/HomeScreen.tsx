@@ -2,6 +2,7 @@ import { Link, router, Stack } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { EventCard } from '../components/EventCard';
+import { EventsMap } from '../components/EventsMap';
 import { FeedbackCard } from '../components/FeedbackCard';
 import { GoogleButton } from '../components/GoogleButton';
 import { LogoMark } from '../components/Logo';
@@ -31,6 +32,7 @@ export function HomeScreen() {
   const [freeOnly, setFreeOnly] = useState(false);
   const [query, setQuery] = useState('');
   const [placeName, setPlaceName] = useState<string | null>(null);
+  const [view, setView] = useState<'list' | 'map'>('list');
   const [error, setError] = useState(false);
 
   useEffect(() => {
@@ -147,6 +149,15 @@ export function HomeScreen() {
         ))}
       </ScrollView>
       {events && events.length > 0 ? (
+        <View style={styles.viewSwitch}>
+          {(['list', 'map'] as const).map((v) => (
+            <Pressable key={v} onPress={() => setView(v)} style={[styles.viewItem, view === v && styles.viewOn]} accessibilityState={{ selected: view === v }}>
+              <Text style={[styles.viewText, view === v && styles.viewTextOn]}>{v === 'list' ? fr.map.list : fr.map.map}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {events && events.length > 0 ? (
         <View style={styles.search}>
           <Text style={styles.searchIcon}>🔎</Text>
           <TextInput
@@ -189,6 +200,11 @@ export function HomeScreen() {
     <View style={styles.screen}>
       {events == null ? (
         <View style={styles.pad}>{header}<ActivityIndicator style={{ marginTop: 48 }} color={colors.ink} /></View>
+      ) : view === 'map' && events.length > 0 && place ? (
+        <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
+          {header}
+          <EventsMap events={visible} center={place} radiusKm={radius ?? prefs!.radiusKm} />
+        </ScrollView>
       ) : (
         <SectionList
           contentContainerStyle={styles.pad}
@@ -239,6 +255,11 @@ const styles = StyleSheet.create({
   placeTextOn: { fontFamily: fonts.bodyBold },
   segmentWrap: { marginTop: 16, flexGrow: 0 },
   segment: { flexDirection: 'row', backgroundColor: '#E6ECFB', borderRadius: 999, padding: 4 },
+  viewSwitch: { flexDirection: 'row', alignSelf: 'flex-start', marginTop: 10, borderWidth: 1, borderColor: colors.line, borderRadius: 999, backgroundColor: '#FFFFFF', padding: 3 },
+  viewItem: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999 },
+  viewOn: { backgroundColor: colors.ink },
+  viewText: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.ink },
+  viewTextOn: { color: '#FFFFFF' },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 14, marginTop: 14 },
   searchIcon: { fontSize: 15 },
   searchInput: { flex: 1, fontFamily: fonts.body, fontSize: 15, color: colors.ink, paddingVertical: 10, minWidth: 0 },

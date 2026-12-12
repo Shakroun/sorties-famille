@@ -25,6 +25,15 @@ export const fr = {
     loading: 'Recherche des sorties…',
     error: 'Impossible de charger les sorties. Réessayez plus tard.',
   },
+  map: {
+    list: '📋 Liste',
+    map: '🗺️ Carte',
+    hint: 'Touchez une épingle pour voir les sorties de ce lieu.',
+    more: (n: number) => `+ ${n} autre${n > 1 ? 's' : ''} sortie${n > 1 ? 's' : ''} ici`,
+    label: (n: number) => `Carte de ${n} sortie${n > 1 ? 's' : ''}`,
+    error: 'La carte ne peut pas s’afficher pour le moment. La liste reste disponible.',
+    webOnly: 'La carte est disponible sur la version web de l’appli.',
+  },
   mine: {
     title: 'Mes sorties',
     upcoming: 'À venir',
