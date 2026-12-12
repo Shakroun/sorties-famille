@@ -27,7 +27,7 @@ Les secrets ne vont jamais dans le dépôt : voir `.env.example`.
 L'application n'envoie **aucun e-mail**. Réglages nécessaires :
 1. **Google Cloud Console** : créer un identifiant OAuth « Application Web » avec l'URI de redirection `https://<projet>.supabase.co/auth/v1/callback`.
 2. **Supabase → Authentication → Sign In / Providers → Google** : activer, coller l'ID client et le code secret.
-3. **Supabase → Authentication → URL Configuration** : *Site URL* = `https://shakroun.github.io/sorties-famille/`, et ajouter `https://shakroun.github.io/sorties-famille/compte` dans *Redirect URLs*.
+3. **Supabase → Authentication → URL Configuration** : *Site URL* = `https://sortiesenfamille.github.io/`, et ajouter `https://sortiesenfamille.github.io/compte` dans *Redirect URLs*.
 4. **SQL Editor** : exécuter dans l'ordre les fichiers de `supabase/migrations/`.
 
 La sélection du jeudi est envoyée **uniquement en notification**. Une fois connecté, on reste connecté sur l'appareil.

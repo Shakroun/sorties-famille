@@ -107,7 +107,7 @@ def main():
     from supabase import create_client
 
     cfg = {
-        "app_url": os.environ.get("APP_URL", "https://shakroun.github.io/sorties-famille").rstrip("/"),
+        "app_url": os.environ.get("APP_URL", "https://sortiesenfamille.github.io").rstrip("/"),
         "vapid_private_key": os.environ["VAPID_PRIVATE_KEY"],
     }
     client = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
