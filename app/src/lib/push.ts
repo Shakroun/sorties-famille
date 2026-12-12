@@ -23,6 +23,7 @@ export async function subscribePush(): Promise<PushSubscriptionJSON | null> {
     if ((await Notification.requestPermission()) !== 'granted') return null;
     const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) as BufferSource });
     const json = sub.toJSON();
+    if (!json.endpoint?.startsWith('https://')) return null;
     const { data } = await supabase.auth.getUser();
     if (data?.user) await supabase.from('profiles').update({ push_subscription: json }).eq('user_id', data.user.id);
     return json;

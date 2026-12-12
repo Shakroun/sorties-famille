@@ -37,7 +37,7 @@ def run_weekly(store, senders, cfg: dict, now: datetime) -> dict:
     win = weekend_window(now)
     for r in store.recipients():
         sub = r.get("push_subscription")
-        if not sub:
+        if not sub or not str(sub.get("endpoint", "")).startswith("https://"):
             stats["skipped"] += 1
             continue
         try:

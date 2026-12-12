@@ -31,10 +31,13 @@ def test_anon_cannot_update_events_or_run_weekly(db):
     db.execute("reset role")
 
 
-def test_anon_report_runs_trigger(db):
+def test_signed_in_report_runs_trigger(db):
     add_event(db, "e1")
-    as_role(db, "anon")
-    db.execute("insert into reports (event_id, reason, device_id) values ('e1','annule','x')")
+    u = str(uuid.uuid4())
+    db.execute("insert into auth.users (id) values (%s)", (u,))
+    db.execute("grant usage on schema auth to authenticated")
+    as_role(db, "authenticated", u)
+    db.execute("insert into reports (event_id, reason, device_id) values ('e1','annule',%s)", (u,))
     db.execute("reset role")
     assert db.execute("select report_count from events where id='e1'").fetchone()[0] == 1
 

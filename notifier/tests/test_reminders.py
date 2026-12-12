@@ -32,7 +32,7 @@ class Senders:
 def row(i=1, minutes=110, code="2h"):
     return {"id": i, "user_id": "u1", "event_id": "oa:1", "title": "Atelier peinture",
             "starts_at": (NOW + timedelta(minutes=minutes)).isoformat(), "commune": "Houilles",
-            "push_subscription": {"endpoint": "x"}, "code": code}
+            "push_subscription": {"endpoint": "https://push.example/x"}, "code": code}
 
 
 def test_reminder_sent_with_paris_time_and_marked_once():

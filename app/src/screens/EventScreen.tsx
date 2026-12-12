@@ -6,6 +6,7 @@ import { fr } from '../i18n/fr';
 import { logActivity, reportEvent, type ReportReason } from '../lib/activity';
 import { fetchEvent, type EventItem } from '../lib/api';
 import { googleCalendarUrl, icsContent } from '../lib/calendar';
+import { safeUrl } from '../lib/safeUrl';
 import { fullDay, hourLabel } from '../lib/dates';
 import { defaultReminders, getSaved, REMIND_CODES, saveEvent, setReminders, unsaveEvent, type RemindCode } from '../lib/saved';
 
@@ -46,6 +47,7 @@ export function EventScreen({ id, from }: { id: string; from?: string }) {
   }
 
   const cat = catStyle(event.category);
+  const sourceUrl = safeUrl(event.source_url);
   const sameDay = fullDay(event.starts_at) === fullDay(event.ends_at);
   const when = sameDay ? fullDay(event.starts_at) : `${fullDay(event.starts_at)} au ${fullDay(event.ends_at).toLowerCase()}`;
   const hours = sameDay ? `de ${hourLabel(event.starts_at)} à ${hourLabel(event.ends_at)}` : null;
@@ -114,9 +116,11 @@ export function EventScreen({ id, from }: { id: string; from?: string }) {
 
       {event.summary ? <Text style={styles.summary}>{event.summary}</Text> : null}
 
-      <Pressable style={styles.primary} onPress={() => { logActivity('source_click', event.id); Linking.openURL(event.source_url); }}>
-        <Text style={styles.primaryText}>{fr.event.source}</Text>
-      </Pressable>
+      {sourceUrl ? (
+        <Pressable style={styles.primary} onPress={() => { logActivity('source_click', event.id); Linking.openURL(sourceUrl); }}>
+          <Text style={styles.primaryText}>{fr.event.source}</Text>
+        </Pressable>
+      ) : null}
       <Pressable style={[styles.secondary, saved && styles.secondaryDone]} onPress={toggleSave}>
         <Text style={styles.secondaryText}>{saved ? fr.event.saved : fr.event.save}</Text>
       </Pressable>

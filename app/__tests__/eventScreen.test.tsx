@@ -6,7 +6,7 @@ const mockLog = jest.fn();
 const mockInsert = jest.fn();
 jest.mock('../src/lib/api', () => ({ fetchEvent: async () => require('../test-utils/makeEvent').makeEvent() }));
 jest.mock('../src/lib/supabase', () => ({
-  supabase: { from: () => ({ insert: (...a: any[]) => mockInsert(...a) }), auth: { getUser: async () => ({ data: { user: null } }) } },
+  supabase: { from: () => ({ insert: (...a: any[]) => mockInsert(...a) }), auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }) } },
 }));
 const mockSave = jest.fn().mockResolvedValue(undefined);
 const mockUnsave = jest.fn().mockResolvedValue(undefined);
@@ -30,6 +30,13 @@ it('opening event with from=weekly logs weekly_click', async () => {
   await render(<EventScreen id="oa:1" from="weekly" />);
   await screen.findByText('Atelier peinture');
   expect(mockLog).toHaveBeenCalledWith('weekly_click', 'oa:1');
+});
+
+it('reports are filed under the signed-in user id (one per person)', async () => {
+  const { reportEvent } = jest.requireActual('../src/lib/activity');
+  mockInsert.mockResolvedValueOnce({ error: null });
+  await reportEvent('oa:1', 'annule');
+  expect(mockInsert).toHaveBeenCalledWith(expect.objectContaining({ device_id: 'u1' }));
 });
 
 it('report twice returns deja_signale', async () => {
@@ -70,4 +77,17 @@ it('"Ajouter à mon agenda" opens a prefilled Google Calendar event', async () =
   await render(<EventScreen id="oa:1" />);
   await fireEvent.press(await screen.findByText('📅 Ajouter à mon agenda'));
   expect(spy.mock.calls.some(([u]: any) => String(u).startsWith('https://calendar.google.com/calendar/render?action=TEMPLATE'))).toBe(true);
+});
+
+it('a dangerous link from a source (javascript:) is never opened', async () => {
+  const api = require('../src/lib/api');
+  const original = api.fetchEvent;
+  api.fetchEvent = async () => ({ ...require('../test-utils/makeEvent').makeEvent(), source_url: 'javascript:alert(1)' });
+  const { Linking } = require('react-native');
+  const spy = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  await render(<EventScreen id="oa:1" />);
+  await screen.findByText('Atelier peinture');
+  expect(screen.queryByText("Voir sur le site de l'organisateur")).toBeNull();
+  expect(spy).not.toHaveBeenCalledWith('javascript:alert(1)');
+  api.fetchEvent = original;
 });

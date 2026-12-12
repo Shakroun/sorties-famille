@@ -27,6 +27,9 @@ def run_reminders(store, senders, cfg: dict, now: datetime) -> dict:
         else:
             title, body = f"⏰ {LABELS.get(code, 'Bientôt')} : {r['title']}", f"Aujourd'hui à {start:%H}h{start:%M}{place}"
         payload = {"title": title, "body": body, "url": f"{cfg['app_url']}/event/{quote(r['event_id'], safe='')}"}
+        if not str((r.get("push_subscription") or {}).get("endpoint", "")).startswith("https://"):
+            stats["errors"] += 1
+            continue
         try:
             result = senders.push(r["push_subscription"], payload)
         except Exception as exc:

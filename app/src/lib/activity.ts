@@ -33,7 +33,11 @@ export async function logActivity(kind: ActivityKind, eventId?: string): Promise
 }
 
 export async function reportEvent(eventId: string, reason: ReportReason): Promise<'ok' | 'deja_signale'> {
-  const { error } = await supabase.from('reports').insert({ event_id: eventId, reason, device_id: await deviceId() });
+  // Un signalement par personne connectée (la base refuse tout autre identifiant).
+  const { data } = await supabase.auth.getUser();
+  const uid = data?.user?.id;
+  if (!uid) throw new Error('non connecté');
+  const { error } = await supabase.from('reports').insert({ event_id: eventId, reason, device_id: uid });
   if (error && error.code === '23505') return 'deja_signale';
   if (error) throw error;
   return 'ok';

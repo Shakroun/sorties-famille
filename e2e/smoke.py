@@ -41,11 +41,16 @@ async def main():
             pg = await ctx.new_page()
             errors = []
             pg.on("pageerror", lambda e: errors.append(str(e)))
+            pg.on("console", lambda m: errors.append("CSP: " + m.text) if "Content Security Policy" in m.text and "accounts.google.com" not in m.text else None)
             await pg.goto(BASE + path)
             try:
                 await pg.get_by_text(expected).first.wait_for(timeout=8000)
             except Exception:
                 failures.append(f"{path}: texte « {expected} » absent")
+            if not await pg.evaluate("!!document.querySelector('meta[http-equiv=\"Content-Security-Policy\"]')"):
+                failures.append(f"{path}: politique de sécurité absente")
+            if path == "/event/oa:1" and await pg.get_by_text("Voir sur le site de l'organisateur").count():
+                failures.append(f"{path}: lien javascript: affiché")
             real = [e for e in errors if "Minified React error #418" not in e]
             if real:
                 failures.append(f"{path}: erreurs {real[:2]}")

@@ -83,3 +83,10 @@ def test_common_word_des_does_not_mean_children():
 def test_adult_max_age_means_no_maximum():
     out = classify(ev(title="Atelier", age_min=8, age_max=99))
     assert (out.age_min, out.age_max) == (8, None)
+
+
+def test_dangerous_source_links_are_dropped():
+    from dataclasses import replace
+    out = classify(replace(ev(), source_url="javascript:alert(1)"))
+    assert out is not None and out.source_url.startswith("https://")
+    assert classify(replace(ev(), source_url="https://ville.fr/a")).source_url == "https://ville.fr/a"

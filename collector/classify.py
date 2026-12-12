@@ -105,6 +105,13 @@ def _summary(text: str) -> str:
     return cut.rstrip(" ,;:.") + "…"
 
 
+def _safe_url(url: str | None) -> str | None:
+    """Seuls les liens http(s) sont gardés (jamais de « javascript: » ni « data: »)."""
+    if url and re.match(r"(?i)^https?://[^\s]+$", url.strip()):
+        return url.strip()
+    return None
+
+
 def classify(e: Event, agenda_title: str = "") -> Event | None:
     """Renvoie l'événement complété, ou None s'il est rejeté."""
     if is_permanent(e) or not is_for_children(e):
@@ -123,5 +130,6 @@ def classify(e: Event, agenda_title: str = "") -> Event | None:
         category=categorize(e),
         is_municipal=e.is_municipal or is_municipal_org(e.organizer, agenda_title),
         summary=_summary(e.summary or e.description_raw or e.title),
-        image_url=e.image_url if e.image_license_open else None,
+        image_url=_safe_url(e.image_url) if e.image_license_open else None,
+        source_url=_safe_url(e.source_url) or "https://openagenda.com/",
     )

@@ -1,4 +1,5 @@
 import type { EventItem } from './api';
+import { safeUrl } from './safeUrl';
 
 type Ev = Pick<EventItem, 'id' | 'title' | 'starts_at' | 'ends_at' | 'address' | 'postcode' | 'commune' | 'source_url' | 'organizer'>;
 
@@ -14,7 +15,8 @@ function location(e: Ev): string {
 }
 
 function details(e: Ev, appUrl: string): string {
-  return `Sortie trouvée avec Sorties en famille : ${eventPageUrl(e, appUrl)}\nSite de l'organisateur : ${e.source_url}`;
+  const src = safeUrl(e.source_url);
+  return `Sortie trouvée avec Sorties en famille : ${eventPageUrl(e, appUrl)}` + (src ? `\nSite de l'organisateur : ${src}` : '');
 }
 
 /** Lien « Ajouter à Google Agenda » pré-rempli (l'utilisateur n'a plus qu'à enregistrer). */
