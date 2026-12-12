@@ -22,7 +22,6 @@ jobs:
       - run: pytest -q
   app:
     runs-on: ubuntu-latest
-    if: ${{ hashFiles('app/package.json') != '' }}
     defaults:
       run:
         working-directory: app
