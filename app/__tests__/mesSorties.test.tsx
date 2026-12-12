@@ -49,5 +49,5 @@ it('Mes sorties lists upcoming then past outings', async () => {
 
 it('Mes sorties empty state explains how to save', async () => {
   await render(<MesSortiesScreen />);
-  expect(await screen.findByText(/Je garde/)).toBeTruthy();
+  expect(await screen.findByText(/Ça nous tente/)).toBeTruthy();
 });

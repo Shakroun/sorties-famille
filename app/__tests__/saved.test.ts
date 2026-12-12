@@ -1,4 +1,5 @@
-import { answerFeedback, isSaved, listSaved, pendingFeedback, saveEvent, unsaveEvent } from '../src/lib/saved';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { answerFeedback, defaultReminders, isSaved, listSaved, pendingFeedback, saveEvent, setReminders, unsaveEvent } from '../src/lib/saved';
 import { makeEvent } from '../test-utils/makeEvent';
 
 const rows: any[] = [];
@@ -23,13 +24,26 @@ jest.mock('../src/lib/supabase', () => {
         upsert: async (r: any) => { rows.push({ id: rows.length + 1, attended: null, ...r }); return { error: null }; },
         delete: () => ({ eq: (_c: string, uid: string) => ({ eq: async (_c2: string, eid: string) => { const i = rows.findIndex((r) => r.user_id === uid && r.event_id === eid); if (i >= 0) rows.splice(i, 1); return { error: null }; } }) }),
         select: () => q(),
-        update: (v: any) => ({ eq: async (_c: string, id: number) => { Object.assign(rows.find((r) => r.id === id), v); return { error: null }; } }),
+        update: (v: any) => ({ eq: (c: string, val: any) => {
+          const apply = (pred: (r: any) => boolean) => { rows.filter(pred).forEach((r) => Object.assign(r, v)); return { error: null }; };
+          if (c === 'id') return Promise.resolve(apply((r) => r.id === val));
+          return { eq: async (_c2: string, eid: string) => apply((r) => r.user_id === val && r.event_id === eid) };
+        } }),
       }),
     },
   };
 });
 
-beforeEach(() => { rows.length = 0; mockLog.mockClear(); });
+beforeEach(() => { rows.length = 0; mockLog.mockClear(); AsyncStorage.clear(); });
+
+it('saving keeps the chosen reminders, and the last choice becomes the default', async () => {
+  expect(await defaultReminders()).toEqual(['2h']);
+  await saveEvent(makeEvent({ id: 'x' }), ['1h', 'veille']);
+  expect(rows[0].remind).toEqual(['1h', 'veille']);
+  await setReminders('x', ['30m']);
+  expect(rows[0].remind).toEqual(['30m']);
+  expect(await defaultReminders()).toEqual(['30m']);
+});
 
 it('saving an outing copies what the reminder and the calendar need', async () => {
   await saveEvent(makeEvent({ id: 'oa:1', title: 'Atelier' }));

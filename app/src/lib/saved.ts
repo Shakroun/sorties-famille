@@ -1,11 +1,28 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logActivity } from './activity';
 import type { EventItem } from './api';
 import { supabase } from './supabase';
 
+export const REMIND_CODES = ['30m', '1h', '2h', '3h', 'veille'] as const;
+export type RemindCode = (typeof REMIND_CODES)[number];
+const DEFAULT_KEY = 'reminders.default';
+
+/** Dernier choix de rappels de l'utilisateur (2 h avant par défaut). */
+export async function defaultReminders(): Promise<RemindCode[]> {
+  try {
+    const raw = await AsyncStorage.getItem(DEFAULT_KEY);
+    return raw ? (JSON.parse(raw) as RemindCode[]) : ['2h'];
+  } catch {
+    return ['2h'];
+  }
+}
+
+const sortCodes = (codes: RemindCode[]) => REMIND_CODES.filter((c) => codes.includes(c));
+
 export type SavedOuting = {
   id: number; event_id: string; title: string; starts_at: string; ends_at: string;
   address: string | null; commune: string | null; source_url: string | null;
-  attended: boolean | null; rating: 'bien' | 'moyen' | null;
+  attended: boolean | null; rating: 'bien' | 'moyen' | null; remind: RemindCode[];
 };
 
 async function userId(): Promise<string | null> {
@@ -13,14 +30,29 @@ async function userId(): Promise<string | null> {
   return data?.user?.id ?? null;
 }
 
-/** « ⭐ Je garde » : on recopie ce qu'il faut pour le rappel 2 h avant et pour « Mes sorties ». */
-export async function saveEvent(e: EventItem): Promise<void> {
+/** « Ça nous tente ! » : on recopie ce qu'il faut pour les rappels et pour « Mes sorties ». */
+export async function saveEvent(e: EventItem, remind?: RemindCode[]): Promise<void> {
   const uid = await userId();
   if (!uid) return;
+  const codes = sortCodes(remind ?? (await defaultReminders()));
   await supabase.from('saved_events').upsert({
     user_id: uid, event_id: e.id, title: e.title, starts_at: e.starts_at, ends_at: e.ends_at,
-    address: e.address, commune: e.commune, source_url: e.source_url,
+    address: e.address, commune: e.commune, source_url: e.source_url, remind: codes,
   }, { onConflict: 'user_id,event_id' } as any);
+}
+
+/** Change les rappels d'une sortie gardée ; le choix devient le choix par défaut. */
+export async function setReminders(eventId: string, remind: RemindCode[]): Promise<void> {
+  const uid = await userId();
+  if (!uid) return;
+  const codes = sortCodes(remind);
+  await supabase.from('saved_events').update({ remind: codes }).eq('user_id', uid).eq('event_id', eventId);
+  await AsyncStorage.setItem(DEFAULT_KEY, JSON.stringify(codes));
+}
+
+export async function getSaved(eventId: string): Promise<SavedOuting | null> {
+  const { data } = await supabase.from('saved_events').select('*').eq('event_id', eventId);
+  return ((data ?? [])[0] as SavedOuting) ?? null;
 }
 
 export async function unsaveEvent(eventId: string): Promise<void> {

@@ -20,7 +20,7 @@ export const fr = {
     title: 'Mes sorties',
     upcoming: 'À venir',
     past: 'Passées',
-    empty: 'Aucune sortie gardée pour l’instant. Sur une sortie qui vous plaît, appuyez sur « ⭐ Je garde » : elle apparaîtra ici et vous serez prévenu 2 heures avant.',
+    empty: 'Aucune sortie pour l’instant. Sur une sortie qui vous plaît, appuyez sur « 😍 Ça nous tente ! » : elle apparaîtra ici, et vous choisirez quand être prévenu.',
   },
   feedback: {
     question: (title: string, day: string) => `Vous aviez gardé « ${title} » ${day}. Vous y êtes allés ?`,
@@ -52,9 +52,11 @@ export const fr = {
   },
   event: {
     source: "Voir sur le site de l'organisateur",
-    save: '⭐ Je garde',
-    saved: '⭐ Gardée dans mes sorties',
-    savedHint: 'Vous recevrez une notification 2 heures avant.',
+    save: '😍 Ça nous tente !',
+    saved: '💛 On y vaaaa !',
+    remindTitle: '🔔 Me prévenir :',
+    remind: { '30m': '30 min avant', '1h': '1 h avant', '2h': '2 h avant', '3h': '3 h avant', veille: 'la veille au soir' } as Record<string, string>,
+    remindNone: 'Aucun rappel : la sortie reste dans « Mes sorties ».',
     calendar: '📅 Ajouter à mon agenda',
     report: 'Signaler',
     reasons: { erreur: 'Information erronée', annule: 'Annulé', pas_enfants: 'Pas pour les enfants' },

@@ -17,9 +17,10 @@ def user(db, sub=True):
     return u
 
 
-def save(db, u, eid, starts):
-    db.execute("""insert into saved_events (user_id, event_id, title, starts_at, ends_at, commune, source_url)
-                  values (%s,%s,'Atelier',%s,%s,'Houilles','https://ex.org')""", (u, eid, starts, starts + timedelta(hours=2)))
+def save(db, u, eid, starts, remind=("2h",), created=None):
+    db.execute("""insert into saved_events (user_id, event_id, title, starts_at, ends_at, commune, source_url, remind, created_at)
+                  values (%s,%s,'Atelier',%s,%s,'Houilles','https://ex.org',%s,%s)""",
+               (u, eid, starts, starts + timedelta(hours=2), list(remind), created or NOW - timedelta(days=1)))
 
 
 def test_due_reminders_two_hours_before_once(db):
@@ -27,9 +28,36 @@ def test_due_reminders_two_hours_before_once(db):
     save(db, u, "soon", NOW + timedelta(hours=1, minutes=50))
     save(db, u, "later", NOW + timedelta(hours=5))
     save(db, u, "past", NOW - timedelta(hours=1))
-    rows = db.execute("select event_id from due_reminders(%s)", (NOW,)).fetchall()
-    assert rows == [("soon",)]
-    db.execute("select mark_reminded(id) from saved_events where event_id='soon'")
+    rows = db.execute("select event_id, code from due_reminders(%s)", (NOW,)).fetchall()
+    assert rows == [("soon", "2h")]
+    db.execute("select mark_reminded(id, '2h') from saved_events where event_id='soon'")
+    assert db.execute("select count(*) from due_reminders(%s)", (NOW,)).fetchone()[0] == 0
+
+
+def test_several_reminders_each_sent_at_its_time(db):
+    u = user(db)
+    start = NOW + timedelta(minutes=55)
+    save(db, u, "e", start, remind=("30m", "1h", "3h"))
+    # à NOW : 1 h avant est passé depuis 5 min -> dû ; 3 h avant est trop vieux (plus de 45 min) -> ignoré ; 30 min pas encore
+    assert db.execute("select code from due_reminders(%s)", (NOW,)).fetchall() == [("1h",)]
+    db.execute("select mark_reminded(id, '1h') from saved_events")
+    later = NOW + timedelta(minutes=26)
+    assert db.execute("select code from due_reminders(%s)", (later,)).fetchall() == [("30m",)]
+
+
+def test_eve_reminder_at_19h_paris_the_day_before(db):
+    u = user(db)
+    start = datetime(2026, 12, 13, 9, tzinfo=timezone.utc)  # dimanche 10 h à Paris
+    save(db, u, "e", start, remind=("veille",))
+    at = datetime(2026, 12, 12, 18, 5, tzinfo=timezone.utc)  # samedi 19 h 05 à Paris
+    assert db.execute("select code from due_reminders(%s)", (at,)).fetchall() == [("veille",)]
+    assert db.execute("select count(*) from due_reminders(%s)", (at - timedelta(minutes=10),)).fetchone()[0] == 0
+
+
+def test_reminder_time_before_saving_is_never_sent(db):
+    u = user(db)
+    save(db, u, "e", NOW + timedelta(minutes=100), remind=("2h",), created=NOW - timedelta(minutes=5))
+    # 2 h avant = NOW - 20 min, mais la sortie a été gardée à NOW - 5 min : trop tard pour ce rappel
     assert db.execute("select count(*) from due_reminders(%s)", (NOW,)).fetchone()[0] == 0
 
 

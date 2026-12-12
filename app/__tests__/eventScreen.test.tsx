@@ -10,7 +10,15 @@ jest.mock('../src/lib/supabase', () => ({
 }));
 const mockSave = jest.fn().mockResolvedValue(undefined);
 const mockUnsave = jest.fn().mockResolvedValue(undefined);
-jest.mock('../src/lib/saved', () => ({ isSaved: async () => false, saveEvent: (...a: any[]) => mockSave(...a), unsaveEvent: (...a: any[]) => mockUnsave(...a) }));
+const mockSetRem = jest.fn().mockResolvedValue(undefined);
+jest.mock('../src/lib/saved', () => ({
+  getSaved: async () => null,
+  saveEvent: (...a: any[]) => mockSave(...a),
+  unsaveEvent: (...a: any[]) => mockUnsave(...a),
+  setReminders: (...a: any[]) => mockSetRem(...a),
+  defaultReminders: async () => ['2h'],
+  REMIND_CODES: ['30m', '1h', '2h', '3h', 'veille'],
+}));
 jest.mock('../src/lib/activity', () => {
   const real = jest.requireActual('../src/lib/activity');
   return { ...real, logActivity: (...a: any[]) => mockLog(...a) };
@@ -37,12 +45,23 @@ it('pressing source button logs source_click', async () => {
   await waitFor(() => expect(mockLog).toHaveBeenCalledWith('source_click', 'oa:1'));
 });
 
-it('"Je garde" saves the outing and the button switches to "Gardée"', async () => {
+it('"Ça nous tente !" saves the outing with the default reminder and becomes "On y vaaaa !"', async () => {
   await render(<EventScreen id="oa:1" />);
-  await fireEvent.press(await screen.findByText('⭐ Je garde'));
-  await waitFor(() => expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ id: 'oa:1' })));
-  expect(await screen.findByText('⭐ Gardée dans mes sorties')).toBeTruthy();
-  expect(screen.queryByText("J'y suis allé")).toBeNull();
+  await fireEvent.press(await screen.findByText('😍 Ça nous tente !'));
+  await waitFor(() => expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ id: 'oa:1' }), ['2h']));
+  expect(await screen.findByText('💛 On y vaaaa !')).toBeTruthy();
+  expect(screen.getByText('🔔 Me prévenir :')).toBeTruthy();
+});
+
+it('several reminders can be ticked at once', async () => {
+  await render(<EventScreen id="oa:1" />);
+  await fireEvent.press(await screen.findByText('😍 Ça nous tente !'));
+  await fireEvent.press(await screen.findByText('la veille au soir'));
+  await waitFor(() => expect(mockSetRem).toHaveBeenLastCalledWith('oa:1', ['2h', 'veille']));
+  await fireEvent.press(screen.getByText('30 min avant'));
+  await waitFor(() => expect(mockSetRem).toHaveBeenLastCalledWith('oa:1', ['30m', '2h', 'veille']));
+  await fireEvent.press(screen.getByText('2 h avant'));
+  await waitFor(() => expect(mockSetRem).toHaveBeenLastCalledWith('oa:1', ['30m', 'veille']));
 });
 
 it('"Ajouter à mon agenda" opens a prefilled Google Calendar event', async () => {

@@ -7,7 +7,7 @@ import { logActivity, reportEvent, type ReportReason } from '../lib/activity';
 import { fetchEvent, type EventItem } from '../lib/api';
 import { googleCalendarUrl, icsContent } from '../lib/calendar';
 import { fullDay, hourLabel } from '../lib/dates';
-import { isSaved, saveEvent, unsaveEvent } from '../lib/saved';
+import { defaultReminders, getSaved, REMIND_CODES, saveEvent, setReminders, unsaveEvent, type RemindCode } from '../lib/saved';
 
 function Row({ icon, title, detail, onPress }: { icon: string; title: string; detail?: string | null; onPress?: () => void }) {
   const content = (
@@ -25,12 +25,13 @@ function Row({ icon, title, detail, onPress }: { icon: string; title: string; de
 export function EventScreen({ id, from }: { id: string; from?: string }) {
   const [event, setEvent] = useState<EventItem | null | undefined>(undefined);
   const [saved, setSaved] = useState(false);
+  const [remind, setRemind] = useState<RemindCode[]>([]);
   const [reporting, setReporting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
     fetchEvent(id).then(setEvent);
-    isSaved(id).then(setSaved).catch(() => undefined);
+    getSaved(id).then((row) => { setSaved(!!row); if (row) setRemind(row.remind ?? []); }).catch(() => undefined);
     if (from === 'weekly') logActivity('weekly_click', id);
   }, [id, from]);
 
@@ -54,7 +55,19 @@ export function EventScreen({ id, from }: { id: string; from?: string }) {
   const toggleSave = async () => {
     const next = !saved;
     setSaved(next);
-    try { if (next) await saveEvent(event); else await unsaveEvent(event.id); } catch { setSaved(!next); }
+    try {
+      if (next) {
+        const codes = await defaultReminders();
+        setRemind(codes);
+        await saveEvent(event, codes);
+      } else await unsaveEvent(event.id);
+    } catch { setSaved(!next); }
+  };
+
+  const toggleRemind = (code: RemindCode) => {
+    const next = REMIND_CODES.filter((c) => (c === code ? !remind.includes(c) : remind.includes(c)));
+    setRemind(next);
+    setReminders(event.id, next).catch(() => undefined);
   };
 
   const appUrl = typeof window !== 'undefined' && window.location ? window.location.origin + (process.env.EXPO_PUBLIC_BASE_URL ?? '') : 'https://sortiesenfamille.github.io';
@@ -107,7 +120,22 @@ export function EventScreen({ id, from }: { id: string; from?: string }) {
       <Pressable style={[styles.secondary, saved && styles.secondaryDone]} onPress={toggleSave}>
         <Text style={styles.secondaryText}>{saved ? fr.event.saved : fr.event.save}</Text>
       </Pressable>
-      {saved ? <Text style={styles.hint}>{fr.event.savedHint}</Text> : null}
+      {saved ? (
+        <View style={styles.remindBox}>
+          <Text style={styles.remindTitle}>{fr.event.remindTitle}</Text>
+          <View style={styles.remindRow}>
+            {REMIND_CODES.map((c) => {
+              const on = remind.includes(c);
+              return (
+                <Pressable key={c} onPress={() => toggleRemind(c)} style={[styles.remindChip, on && styles.remindChipOn]} accessibilityState={{ checked: on }}>
+                  <Text style={[styles.remindText, on && styles.remindTextOn]}>{fr.event.remind[c]}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {remind.length === 0 ? <Text style={styles.hint}>{fr.event.remindNone}</Text> : null}
+        </View>
+      ) : null}
       <Pressable style={styles.outline} onPress={addToCalendar}>
         <Text style={styles.outlineText}>{fr.event.calendar}</Text>
       </Pressable>
@@ -150,6 +178,13 @@ const styles = StyleSheet.create({
   secondary: { backgroundColor: colors.sun, paddingVertical: 14, borderRadius: 999, alignItems: 'center' },
   secondaryDone: { backgroundColor: '#DDF3EA' },
   secondaryText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
+  remindBox: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, padding: 14, gap: 10 },
+  remindTitle: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink },
+  remindRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  remindChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: '#EEF2FC' },
+  remindChipOn: { backgroundColor: colors.ink },
+  remindText: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.ink },
+  remindTextOn: { color: '#FFFFFF' },
   hint: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft, textAlign: 'center', marginTop: -6 },
   outline: { borderWidth: 1.5, borderColor: colors.ink, paddingVertical: 13, borderRadius: 999, alignItems: 'center' },
   outlineText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },

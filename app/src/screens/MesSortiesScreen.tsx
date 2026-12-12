@@ -13,6 +13,7 @@ function Item({ s, past }: { s: SavedOuting; past?: boolean }) {
       <Pressable style={[styles.item, past && styles.past]}>
         <Text style={styles.title}>{s.title}</Text>
         <Text style={styles.meta}>{fullDay(s.starts_at)} à {hourLabel(s.starts_at)}{s.commune ? `, ${s.commune}` : ''}{past ? mood : ''}</Text>
+        {!past && s.remind?.length ? <Text style={styles.meta}>🔔 {s.remind.map((c) => fr.event.remind[c]).join(', ')}</Text> : null}
       </Pressable>
     </Link>
   );
