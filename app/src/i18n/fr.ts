@@ -16,6 +16,15 @@ export const fr = {
     loading: 'Recherche des sorties…',
     error: 'Impossible de charger les sorties. Réessayez plus tard.',
   },
+  install: {
+    title: "Installez l'application",
+    android: 'Elle s’ouvrira en plein écran depuis votre écran d’accueil, comme une vraie appli.',
+    ios: 'Touchez le bouton Partager ⬆️ en bas de Safari, puis « Sur l’écran d’accueil ».',
+    button: 'Installer',
+    installedTitle: "L'application est déjà installée",
+    installedText: 'Ouvrez-la depuis son icône sur votre écran d’accueil.',
+    close: 'Fermer',
+  },
   card: {
     free: 'Gratuit',
     priceUnknown: 'Prix non précisé',

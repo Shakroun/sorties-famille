@@ -3,6 +3,7 @@ import { NunitoSans_400Regular, NunitoSans_600SemiBold, NunitoSans_700Bold } fro
 import { useFonts } from 'expo-font';
 import { Link, Stack } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
+import { InstallBanner } from '../components/InstallBanner';
 import { LogoMark } from '../components/Logo';
 import { colors, fonts } from '../constants/ui';
 import { fr } from '../i18n/fr';
@@ -36,6 +37,7 @@ export default function RootLayout() {
   const [loaded] = useFonts({ Baloo2_600SemiBold, Baloo2_700Bold, NunitoSans_400Regular, NunitoSans_600SemiBold, NunitoSans_700Bold });
   if (!loaded) return <View style={{ flex: 1, backgroundColor: colors.paper }} />;
   return (
+    <View style={{ flex: 1, backgroundColor: colors.paper }}>
     <Stack
       screenOptions={{
         headerStyle: { backgroundColor: colors.paper },
@@ -49,5 +51,7 @@ export default function RootLayout() {
       <Stack.Screen name="index" options={{ headerTitle: () => <Brand />, title: fr.appName }} />
       <Stack.Screen name="event/[id]" options={{ title: '' }} />
     </Stack>
+    <InstallBanner />
+    </View>
   );
 }
