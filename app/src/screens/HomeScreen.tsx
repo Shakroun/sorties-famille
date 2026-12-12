@@ -1,6 +1,6 @@
 import { Link, router, Stack } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { EventCard } from '../components/EventCard';
 import { FeedbackCard } from '../components/FeedbackCard';
 import { GoogleButton } from '../components/GoogleButton';
@@ -9,13 +9,16 @@ import { catStyle, colors, fonts } from '../constants/ui';
 import { fr } from '../i18n/fr';
 import { logActivity } from '../lib/activity';
 import { fetchEvents, type EventItem } from '../lib/api';
-import { dayKey, fullDay, nextDaysWindow, weekendWindow } from '../lib/dates';
+import { dayKey, fullDay, nextDaysWindow, todayWindow, tomorrowWindow, weekendWindow, type Window } from '../lib/dates';
+import { applyFilters } from '../lib/filters';
 import { cacheKey, readCache, writeCache } from '../lib/eventsCache';
 import { loadPrefs, type Prefs } from '../lib/prefs';
 import { supabase } from '../lib/supabase';
 import { onSignedIn } from '../lib/sync';
 
-type Mode = 'weekend' | 'next';
+type Mode = 'today' | 'tomorrow' | 'weekend' | 'next';
+const MODES: Mode[] = ['today', 'tomorrow', 'weekend', 'next'];
+const WINDOWS: Record<Mode, (now: Date) => Window> = { today: todayWindow, tomorrow: tomorrowWindow, weekend: weekendWindow, next: nextDaysWindow };
 const FILTERS = ['atelier', 'spectacle', 'fete', 'nature', 'culture', 'sport'];
 
 export function HomeScreen() {
@@ -25,6 +28,8 @@ export function HomeScreen() {
   const [radius, setRadius] = useState<number | null>(null);
   const [events, setEvents] = useState<EventItem[] | null>(null);
   const [filter, setFilter] = useState<string | null>(null);
+  const [freeOnly, setFreeOnly] = useState(false);
+  const [query, setQuery] = useState('');
   const [error, setError] = useState(false);
 
   useEffect(() => {
@@ -56,7 +61,7 @@ export function HomeScreen() {
     setEvents(cached && cached.length ? cached : null);  // affichage immédiat si on a déjà une liste
     const now = new Date();
     try {
-      const fresh = await fetchEvents(prefs, mode === 'weekend' ? weekendWindow(now) : nextDaysWindow(now), radius);
+      const fresh = await fetchEvents(prefs, WINDOWS[mode](now), radius);
       setEvents(fresh);
       writeCache(key, fresh);
     } catch {
@@ -66,7 +71,8 @@ export function HomeScreen() {
 
   useEffect(() => { load(); }, [load]);
 
-  const visible = useMemo(() => (events ?? []).filter((e) => !filter || e.category === filter), [events, filter]);
+  const visible = useMemo(() => applyFilters(events ?? [], { category: filter, freeOnly, query }), [events, filter, freeOnly, query]);
+  const searching = query.trim().length > 0;
   const sections = useMemo(() => {
     const byDay = new Map<string, EventItem[]>();
     for (const e of visible) {
@@ -107,22 +113,40 @@ export function HomeScreen() {
   const header = (
     <View>
       <FeedbackCard />
-      <Text style={styles.title}>{fr.home.title}</Text>
+      <Text style={styles.title}>{fr.home.titles[mode]}</Text>
       {prefs?.place ? <Text style={styles.sub}>{fr.home.around(prefs.place.label, radius ?? prefs.radiusKm)}</Text> : null}
-      <View style={styles.segment}>
-        {(['weekend', 'next'] as Mode[]).map((m) => (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.segment} style={styles.segmentWrap}>
+        {MODES.map((m) => (
           <Pressable key={m} onPress={() => setMode(m)} style={[styles.segmentItem, mode === m && styles.segmentOn]} accessibilityState={{ selected: mode === m }}>
-            <Text style={[styles.segmentText, mode === m && styles.segmentTextOn]}>
-              {m === 'weekend' ? fr.home.thisWeekend : fr.home.nextDays}
-            </Text>
+            <Text style={[styles.segmentText, mode === m && styles.segmentTextOn]}>{fr.home.modes[m]}</Text>
           </Pressable>
         ))}
-      </View>
+      </ScrollView>
+      {events && events.length > 0 ? (
+        <View style={styles.search}>
+          <Text style={styles.searchIcon}>🔎</Text>
+          <TextInput
+            value={query} onChangeText={setQuery} placeholder={fr.home.searchPlaceholder}
+            placeholderTextColor={colors.inkSoft} style={styles.searchInput} returnKeyType="search"
+            autoCorrect={false} accessibilityLabel={fr.home.searchPlaceholder} maxLength={60}
+          />
+          {searching ? (
+            <Pressable onPress={() => setQuery('')} accessibilityLabel={fr.home.clearSearch} hitSlop={10}>
+              <Text style={styles.searchClear}>✕</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
       {events && events.length > 0 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
           <Pressable onPress={() => setFilter(null)} style={[styles.filter, !filter && styles.filterOn]}>
             <Text style={[styles.filterText, !filter && styles.filterTextOn]}>{fr.home.all(events.length)}</Text>
           </Pressable>
+          {events.some((e) => e.is_free) ? (
+            <Pressable onPress={() => setFreeOnly(!freeOnly)} style={[styles.filter, freeOnly ? styles.freeOn : styles.free]} accessibilityState={{ selected: freeOnly }}>
+              <Text style={styles.filterText}>{fr.home.freeOnly}</Text>
+            </Pressable>
+          ) : null}
           {FILTERS.filter((c) => events.some((e) => e.category === c)).map((c) => {
             const s = catStyle(c);
             const on = filter === c;
@@ -150,10 +174,18 @@ export function HomeScreen() {
           renderSectionHeader={({ section }) => <Text style={styles.day}>{section.title}</Text>}
           renderItem={({ item }) => <EventCard event={item} />}
           stickySectionHeadersEnabled={false}
-          ListEmptyComponent={
+          ListEmptyComponent={(searching || freeOnly || filter) && events.length > 0 ? (
+            <View style={styles.empty}>
+              <Text style={styles.emptyEmoji}>🔎</Text>
+              <Text style={styles.emptyTitle}>{searching ? fr.home.noMatch(query.trim()) : fr.home.noMatchFilters}</Text>
+              <Pressable style={styles.cta} onPress={() => { setQuery(''); setFreeOnly(false); setFilter(null); }}>
+                <Text style={styles.ctaText}>{searching ? fr.home.clearSearch : fr.home.clearFilters}</Text>
+              </Pressable>
+            </View>
+          ) : (
             <View style={styles.empty}>
               <Text style={styles.emptyEmoji}>🎈</Text>
-              <Text style={styles.emptyTitle}>{error ? fr.home.error : fr.home.empty}</Text>
+              <Text style={styles.emptyTitle}>{error ? fr.home.error : fr.home.emptyFor[mode]}</Text>
               {!error && radius != null ? (
                 <>
                   <Text style={styles.emptyText}>{fr.home.emptyHint}</Text>
@@ -163,7 +195,7 @@ export function HomeScreen() {
                 </>
               ) : null}
             </View>
-          }
+          )}
         />
       )}
     </View>
@@ -175,7 +207,14 @@ const styles = StyleSheet.create({
   pad: { padding: 18, paddingBottom: 40, maxWidth: 720, width: '100%', alignSelf: 'center' },
   title: { fontFamily: fonts.display, fontSize: 30, lineHeight: 34, color: colors.ink },
   sub: { fontFamily: fonts.body, fontSize: 15, color: colors.inkSoft, marginTop: 4 },
-  segment: { flexDirection: 'row', backgroundColor: '#E6ECFB', borderRadius: 999, padding: 4, marginTop: 16, alignSelf: 'flex-start' },
+  segmentWrap: { marginTop: 16, flexGrow: 0 },
+  segment: { flexDirection: 'row', backgroundColor: '#E6ECFB', borderRadius: 999, padding: 4 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 14, marginTop: 14 },
+  searchIcon: { fontSize: 15 },
+  searchInput: { flex: 1, fontFamily: fonts.body, fontSize: 15, color: colors.ink, paddingVertical: 10, minWidth: 0 },
+  searchClear: { fontSize: 16, color: colors.inkSoft, paddingHorizontal: 4 },
+  free: { backgroundColor: '#DDF3EA', borderColor: '#BFE6D4' },
+  freeOn: { backgroundColor: '#7FD1AE', borderColor: '#1D7A57' },
   segmentItem: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999 },
   segmentOn: { backgroundColor: colors.ink },
   segmentText: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.ink },

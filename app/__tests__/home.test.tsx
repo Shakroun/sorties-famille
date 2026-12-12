@@ -38,3 +38,34 @@ it('shows the last known outings instantly, then refreshes them', async () => {
   expect(await screen.findByText('Sortie toute fraîche')).toBeTruthy();
   expect(screen.queryByText('Sortie déjà connue')).toBeNull();
 });
+
+it('offers Today and Tomorrow, and asks for the right dates', async () => {
+  mockFetch.mockResolvedValue([]);
+  await render(<HomeScreen />);
+  await fireEvent.press(await screen.findByText("Aujourd'hui"));
+  expect(await screen.findByText("Aujourd'hui près de chez vous")).toBeTruthy();
+  const win = mockFetch.mock.calls[mockFetch.mock.calls.length - 1][1];
+  expect(win.to.getTime() - win.from.getTime()).toBeLessThanOrEqual(24 * 3600 * 1000);
+  await fireEvent.press(screen.getByText('Demain'));
+  expect(await screen.findByText('Demain près de chez vous')).toBeTruthy();
+});
+
+it('search box and the Free chip narrow the list; clearing the search brings everything back', async () => {
+  const { makeEvent } = require('../test-utils/makeEvent');
+  mockFetch.mockResolvedValue([
+    makeEvent({ id: 'a', title: 'Conte de Noël', is_free: true }),
+    makeEvent({ id: 'b', title: 'Balade à poney', is_free: false, price_min: 6 }),
+  ]);
+  await render(<HomeScreen />);
+  await screen.findByText('Balade à poney');
+  await fireEvent.changeText(screen.getByPlaceholderText('Rechercher : Noël, poney, conte…'), 'poney');
+  expect(screen.queryByText('Conte de Noël')).toBeNull();
+  expect(screen.getByText('Balade à poney')).toBeTruthy();
+  await fireEvent.changeText(screen.getByPlaceholderText('Rechercher : Noël, poney, conte…'), 'cirque');
+  expect(await screen.findByText('Aucune sortie pour « cirque »')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Effacer la recherche'));
+  expect(await screen.findByText('Conte de Noël')).toBeTruthy();
+  await fireEvent.press(screen.getByText('🆓 Gratuit'));
+  expect(screen.queryByText('Balade à poney')).toBeNull();
+  expect(screen.getByText('Conte de Noël')).toBeTruthy();
+});

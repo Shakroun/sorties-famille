@@ -29,6 +29,18 @@ export function weekendWindow(now: Date): Window {
   };
 }
 
+/** Aujourd'hui : de maintenant à minuit (heure de Paris). */
+export function todayWindow(now: Date): Window {
+  return { from: now, to: fromZonedTime(`${parisDay(now)}T23:59:59`, TZ) };
+}
+
+/** Demain : toute la journée de demain (heure de Paris). */
+export function tomorrowWindow(now: Date): Window {
+  const noonToday = fromZonedTime(`${parisDay(now)}T12:00:00`, TZ);
+  const tomorrow = parisDay(addDays(noonToday, 1));
+  return { from: fromZonedTime(`${tomorrow}T00:00:00`, TZ), to: fromZonedTime(`${tomorrow}T23:59:59`, TZ) };
+}
+
 export function nextDaysWindow(now: Date, days = 14): Window {
   return { from: now, to: new Date(now.getTime() + days * 24 * 3600 * 1000) };
 }
