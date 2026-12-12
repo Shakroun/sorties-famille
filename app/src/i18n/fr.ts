@@ -64,7 +64,9 @@ export const fr = {
   account: {
     title: 'Mon compte',
     signInTitle: 'Se connecter',
-    signInPitch: "Une seule fois : recevez un code par e-mail et tapez-le ici, sans mot de passe. Vous restez ensuite connecté sur ce téléphone.",
+    signInPitch: "Une seule fois, avec votre compte Google : vos préférences sont sauvegardées et vous pouvez activer la sélection du jeudi. Vous restez ensuite connecté sur ce téléphone.",
+    google: 'Se connecter avec Google',
+    googleError: "La connexion avec Google n'a pas abouti. Réessayez.",
     email: 'Votre e-mail',
     sendCode: 'Recevoir mon code',
     codeSent: 'Code envoyé ! Regardez votre boîte mail (et les indésirables).',

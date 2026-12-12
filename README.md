@@ -22,13 +22,21 @@ Les secrets ne vont jamais dans le dépôt : voir `.env.example`.
 `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, `OPENAGENDA_KEY`, `DATATOURISME_CSV_URL`,
 `SENDGRID_API_KEY`, `EMAIL_FROM`, `OWNER_EMAIL`, `CONTACT_EMAIL`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `APP_URL`.
 
-## Réglages Supabase indispensables (connexion par code e-mail)
+## Connexion : « Se connecter avec Google »
 
-1. **Authentication → Emails → SMTP Settings** : activer un SMTP personnalisé (SendGrid : hôte `smtp.sendgrid.net`, port 587, utilisateur `apikey`, mot de passe = clé API SendGrid, expéditeur vérifié). L'envoi intégré de Supabase ne fonctionne que pour les membres du projet.
-2. **Authentication → Emails → Templates → Magic Link** : remplacer le contenu par un message qui affiche le code `{{ .Token }}` (la connexion se fait en tapant ce code dans l'application, pas en cliquant un lien).
-3. **SQL Editor** : exécuter dans l'ordre les fichiers de `supabase/migrations/`.
+L'application n'envoie **aucun e-mail**. Réglages nécessaires :
+1. **Google Cloud Console** : créer un identifiant OAuth « Application Web » avec l'URI de redirection `https://<projet>.supabase.co/auth/v1/callback`.
+2. **Supabase → Authentication → Sign In / Providers → Google** : activer, coller l'ID client et le code secret.
+3. **Supabase → Authentication → URL Configuration** : *Site URL* = `https://shakroun.github.io/sorties-famille/`, et ajouter `https://shakroun.github.io/sorties-famille/compte` dans *Redirect URLs*.
+4. **SQL Editor** : exécuter dans l'ordre les fichiers de `supabase/migrations/`.
 
-La sélection du jeudi est envoyée **uniquement en notification** (jamais par e-mail). Une fois connecté, on reste connecté sur l'appareil.
+La sélection du jeudi est envoyée **uniquement en notification**. Une fois connecté, on reste connecté sur l'appareil.
+
+## Prochaines étapes envisagées
+
+- **Nom de domaine** (ex. `sortiesenfamille.fr`, ~7-15 €/an) : adresse du site plus courte, et si besoin un jour d'envoyer des e-mails, depuis `noreply@…`.
+- **Connexion par code e-mail en secours** si « Se connecter avec Google » pose problème sur iPhone (application installée).
+- **Play Store** : compte développeur (25 $), vérification d'identité, test fermé avec 12 testeurs pendant 14 jours.
 
 ## Limites connues (phase de test privée)
 

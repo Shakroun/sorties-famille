@@ -6,6 +6,7 @@ const mockRpc = jest.fn().mockResolvedValue({ error: null });
 const mockSignOut = jest.fn().mockResolvedValue({});
 const mockOtp = jest.fn().mockResolvedValue({ error: null });
 const mockVerify = jest.fn();
+const mockOAuth = jest.fn().mockResolvedValue({ data: {}, error: null });
 const mockUpdate = jest.fn().mockResolvedValue({ error: null });
 let mockSession: any = null;
 let mockProfileSub: any = null;
@@ -21,6 +22,7 @@ jest.mock('../src/lib/supabase', () => ({
       signOut: (...a: any[]) => mockSignOut(...a),
       signInWithOtp: (...a: any[]) => mockOtp(...a),
       verifyOtp: (...a: any[]) => mockVerify(...a),
+      signInWithOAuth: (...a: any[]) => mockOAuth(...a),
     },
     from: () => ({
       select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { push_subscription: mockProfileSub } }) }) }),
@@ -40,36 +42,20 @@ beforeEach(() => {
   AsyncStorage.clear();
 });
 
-it('signed out: sends a 6-digit code by e-mail, then signs in inside the app with that code', async () => {
-  mockVerify.mockImplementation(async () => { mockSession = { user: { id: 'u1', email: 'a@b.fr' } }; return { data: { session: mockSession, user: mockSession.user }, error: null }; });
+it('signed out: offers Google sign-in only, no e-mail field and no e-mail sent', async () => {
   await render(<CompteScreen />);
-  await fireEvent.changeText(await screen.findByPlaceholderText('Votre e-mail'), 'a@b.fr');
-  await fireEvent.press(screen.getByText('Recevoir mon code'));
-  await waitFor(() => expect(mockOtp).toHaveBeenCalledWith(expect.objectContaining({ email: 'a@b.fr' })));
-  await fireEvent.changeText(await screen.findByPlaceholderText('Code à 6 chiffres'), '123456');
-  await fireEvent.press(screen.getByText('Me connecter'));
-  await waitFor(() => expect(mockVerify).toHaveBeenCalledWith({ email: 'a@b.fr', token: '123456', type: 'email' }));
-  expect(await screen.findByText('a@b.fr')).toBeTruthy();
+  expect(screen.queryByPlaceholderText('Votre e-mail')).toBeNull();
+  await fireEvent.press(await screen.findByText('Se connecter avec Google'));
+  await waitFor(() => expect(mockOAuth).toHaveBeenCalledWith(expect.objectContaining({ provider: 'google' })));
+  expect(mockOAuth.mock.calls[0][0].options.redirectTo).toMatch(/\/compte$/);
+  expect(mockOtp).not.toHaveBeenCalled();
 });
 
-it('wrong code shows an error and stays on the code step', async () => {
-  mockVerify.mockResolvedValue({ data: {}, error: { message: 'Token has expired or is invalid' } });
+it('Google sign-in error is shown', async () => {
+  mockOAuth.mockResolvedValueOnce({ data: {}, error: { message: 'popup closed' } });
   await render(<CompteScreen />);
-  await fireEvent.changeText(await screen.findByPlaceholderText('Votre e-mail'), 'a@b.fr');
-  await fireEvent.press(screen.getByText('Recevoir mon code'));
-  await fireEvent.changeText(await screen.findByPlaceholderText('Code à 6 chiffres'), '000000');
-  await fireEvent.press(screen.getByText('Me connecter'));
-  expect(await screen.findByText(/Code incorrect ou expiré/)).toBeTruthy();
-  expect(screen.getByPlaceholderText('Code à 6 chiffres')).toBeTruthy();
-});
-
-it('code sending error is shown and the code step does not open', async () => {
-  mockOtp.mockResolvedValueOnce({ error: { message: 'rate limit' } });
-  await render(<CompteScreen />);
-  await fireEvent.changeText(await screen.findByPlaceholderText('Votre e-mail'), 'a@b.fr');
-  await fireEvent.press(screen.getByText('Recevoir mon code'));
-  expect(await screen.findByText(/Impossible d'envoyer le code/)).toBeTruthy();
-  expect(screen.queryByPlaceholderText('Code à 6 chiffres')).toBeNull();
+  await fireEvent.press(await screen.findByText('Se connecter avec Google'));
+  expect(await screen.findByText(/La connexion avec Google n'a pas abouti/)).toBeTruthy();
 });
 
 it('signed in: enabling notifications subscribes this phone — the weekly selection is never e-mailed', async () => {

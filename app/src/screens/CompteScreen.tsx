@@ -1,6 +1,6 @@
 import { Link, router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts } from '../constants/ui';
 import { fr } from '../i18n/fr';
 import { clearPrefs, loadPrefs } from '../lib/prefs';
@@ -8,15 +8,13 @@ import { isPushSupported, subscribePush } from '../lib/push';
 import { supabase } from '../lib/supabase';
 import { onSignedIn } from '../lib/sync';
 
+const BASE = process.env.EXPO_PUBLIC_BASE_URL ?? '';
 type User = { id: string; email?: string };
 type Push = 'loading' | 'off' | 'on' | 'working';
 
-/** Mon compte : connexion par lien e-mail ; la sélection du jeudi arrive uniquement en notification. */
+/** Mon compte : connexion avec Google (une seule fois) ; la sélection du jeudi arrive uniquement en notification. */
 export function CompteScreen() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
-  const [email, setEmail] = useState('');
-  const [codeSent, setCodeSent] = useState(false);
-  const [code, setCode] = useState('');
   const [push, setPush] = useState<Push>('loading');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -37,21 +35,15 @@ export function CompteScreen() {
       .then(({ data }) => setPush((data as any)?.push_subscription ? 'on' : 'off'), () => setPush('off'));
   }, [user]);
 
-  // Code à 6 chiffres plutôt qu'un lien : la connexion se fait dans l'application elle-même
-  // (sur iPhone, un lien s'ouvrirait dans Safari, qui ne partage pas sa mémoire avec l'appli installée).
-  const sendCode = async () => {
+  // Connexion avec Google : aucun e-mail n'est envoyé par l'application.
+  const signInWithGoogle = async () => {
     setMessage(null);
-    const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true } });
-    setCodeSent(!error);
-    if (error) setMessage(fr.account.codeError);
-  };
-
-  const verifyCode = async () => {
-    setMessage(null);
-    const { data, error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
-    if (error || !data?.session) return setMessage(fr.account.codeInvalid);
-    setUser(data.session.user);
-    onSignedIn().catch(() => undefined);
+    const origin = typeof window !== 'undefined' && window.location ? window.location.origin : '';
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${origin}${BASE}/compte` },
+    });
+    if (error) setMessage(fr.account.googleError);
   };
 
   const enablePush = async () => {
@@ -94,21 +86,10 @@ export function CompteScreen() {
         <View style={styles.section}>
           <Text style={styles.h}>{fr.account.signInTitle}</Text>
           <Text style={styles.muted}>{fr.account.signInPitch}</Text>
-          <TextInput placeholderTextColor="#9AA7C7" style={styles.input} placeholder={fr.account.email} autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
-          {!codeSent ? (
-            <Pressable style={styles.primary} onPress={sendCode} disabled={!email.includes('@')}>
-              <Text style={styles.primaryText}>{fr.account.sendCode}</Text>
-            </Pressable>
-          ) : (
-            <>
-              <Text style={styles.ok}>{fr.account.codeSent}</Text>
-              <TextInput placeholderTextColor="#9AA7C7" style={[styles.input, styles.code]} placeholder={fr.account.codePlaceholder} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} value={code} onChangeText={setCode} />
-              <Pressable style={styles.primary} onPress={verifyCode} disabled={code.trim().length < 6}>
-                <Text style={styles.primaryText}>{fr.account.verify}</Text>
-              </Pressable>
-              <Pressable onPress={() => { setCodeSent(false); setCode(''); }}><Text style={styles.link}>{fr.account.changeEmail}</Text></Pressable>
-            </>
-          )}
+          <Pressable style={styles.google} onPress={signInWithGoogle} accessibilityRole="button">
+            <Text style={styles.googleG}>G</Text>
+            <Text style={styles.googleText}>{fr.account.google}</Text>
+          </Pressable>
         </View>
       ) : (
         <>
@@ -163,7 +144,9 @@ const styles = StyleSheet.create({
   h: { fontFamily: fonts.display, fontSize: 20, color: colors.ink },
   value: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
   muted: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.inkSoft },
-  code: { fontFamily: fonts.display, fontSize: 24, letterSpacing: 8, textAlign: 'center' },
+  google: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.line, paddingVertical: 13, borderRadius: 999 },
+  googleG: { fontFamily: fonts.bodyBold, fontSize: 18, color: '#4285F4' },
+  googleText: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink },
   input: { fontFamily: fonts.body, fontSize: 15, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.paper, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 11, color: colors.ink },
   hint: { backgroundColor: colors.paper, borderRadius: 14, padding: 12, gap: 6 },
   hintTitle: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink },
