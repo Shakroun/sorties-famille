@@ -119,7 +119,7 @@ def _summary(text: str) -> str:
 
 def _safe_url(url: str | None) -> str | None:
     """Seuls les liens http(s) sont gardés (jamais de « javascript: » ni « data: »)."""
-    if url and re.match(r"(?i)^https?://[^\s]+$", url.strip()):
+    if url and len(url.strip()) <= 1000 and re.match(r"(?i)^https?://[^\s]+$", url.strip()):
         return url.strip()
     return None
 

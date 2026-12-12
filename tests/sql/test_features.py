@@ -36,22 +36,29 @@ def test_booking_link_must_be_a_web_link(db):
 
 def test_likes_count_families_who_liked_the_same_outing_earlier(db):
     add_event(db, "e1")  # titre « e1 », commune « X »
-    a, b, c, d = (new_user(db) for _ in range(4))
+    a, b, c, d, e = (new_user(db) for _ in range(5))
     saved(db, a, "old-1", "E1", rating="bien")          # même sortie, séance passée (casse différente)
     saved(db, b, "old-2", "e1", rating="bien")
     saved(db, c, "old-3", "e1", rating="moyen")         # « bof » : pas compté
     saved(db, d, "old-4", "e1", commune="Ailleurs", rating="bien")  # autre commune : pas la même sortie
-    assert near_rows(db)["e1"]["likes"] == 2
+    assert near_rows(db)["e1"]["likes"] == 0            # moins de 3 familles : rien d'affiché (discrétion)
+    saved(db, e, "old-5", "e1", rating="bien")
+    assert near_rows(db)["e1"]["likes"] == 3
 
 
 def test_event_likes_open_to_visitors_and_returns_counts_only(db):
     add_event(db, "e1")
     add_event(db, "e2")
-    saved(db, new_user(db), "old", "e1", rating="bien")
+    add_event(db, "e3")
+    db.execute("update events set hidden = true where id = 'e3'")
+    for i in range(3):
+        u = new_user(db)
+        saved(db, u, f"old{i}", "e1", rating="bien")
+        saved(db, u, f"old3{i}", "e3", rating="bien")
     as_role(db, "anon")
-    rows = dict(db.execute("select id, likes from event_likes(array['e1','e2'])").fetchall())
+    rows = dict(db.execute("select id, likes from event_likes(array['e1','e2','e3'])").fetchall())
     db.execute("reset role")
-    assert rows == {"e1": 1, "e2": 0}
+    assert rows == {"e1": 3, "e2": 0}   # sortie masquée : rien
 
 
 def test_extra_places_owner_only_and_at_most_three(db):
@@ -81,3 +88,40 @@ def test_saved_outing_keeps_its_kind_for_badges(db):
     with pytest.raises(psycopg.errors.CheckViolation):
         db.execute("""insert into saved_events (user_id, event_id, title, starts_at, ends_at, category)
                       values (%s, 'e2', 't', now(), now(), 'nimporte')""", (u,))
+
+
+def ins_as(db, uid, event_id, title="faux titre", commune="Ailleurs", rating=None, attended=None, ends="now() - interval '1 day'"):
+    as_role(db, "authenticated", uid)
+    try:
+        db.execute(f"""insert into saved_events (user_id, event_id, title, starts_at, ends_at, commune, rating, attended)
+                       values (%s, %s, %s, now() - interval '2 days', {ends}, %s, %s, %s)""",
+                   (uid, event_id, title, commune, rating, attended))
+    finally:
+        db.execute("reset role")
+
+
+def test_likes_cannot_be_faked_from_the_app(db):
+    add_event(db, "e1")
+    u = new_user(db)
+    # sortie inexistante : refusée
+    with pytest.raises(psycopg.errors.RaiseException):
+        ins_as(db, u, "n-existe-pas")
+    # avis avant la fin de la sortie : refusé (les dates viennent de la vraie sortie, pas de l'appli)
+    from datetime import datetime, timedelta, timezone
+    add_event(db, "futur", start=datetime.now(timezone.utc) + timedelta(days=1))
+    with pytest.raises(psycopg.errors.RaiseException):
+        ins_as(db, u, "futur", rating="bien", attended=True, ends="now() - interval '1 day'")
+    # le titre et la commune viennent toujours de la vraie sortie, pas de l'appli
+    ins_as(db, u, "e1")
+    row = db.execute("select title, commune from saved_events where user_id=%s", (u,)).fetchone()
+    assert row == ("e1", "X")
+
+
+def test_rating_only_after_the_outing_and_only_if_attended(db):
+    add_event(db, "e1")
+    u = new_user(db)
+    ins_as(db, u, "e1")
+    as_role(db, "authenticated", u)
+    with pytest.raises(psycopg.errors.RaiseException):
+        db.execute("update saved_events set rating='bien', attended=false where user_id=%s", (u,))
+    db.execute("reset role")

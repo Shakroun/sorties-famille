@@ -131,3 +131,20 @@ def test_upsert_still_works_before_the_database_knows_booking_columns():
     db = OldDb()
     assert upsert_events(db, [ev()]) == 1
     assert len(db.t.rows) == 1 and "booking_required" not in db.t.rows[0]
+
+
+def test_other_database_errors_are_not_mistaken_for_a_missing_migration():
+    import pytest
+    from collector.store import upsert_events
+    from collector.tests.test_classify import ev
+
+    class Strict:
+        def table(self, name):
+            return self
+        def upsert(self, rows, on_conflict="id"):
+            return self
+        def execute(self):
+            raise Exception('new row violates check constraint "events_booking_url_web"')
+
+    with pytest.raises(Exception, match="events_booking_url_web"):
+        upsert_events(Strict(), [ev()])

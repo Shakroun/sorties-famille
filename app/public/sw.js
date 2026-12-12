@@ -5,7 +5,13 @@
 const CACHE = 'sef-v1';
 const STATIC = /\/(_expo\/static\/|fonts\/|assets\/)|\/(icon-\d+\.png|manifest\.json)$/;
 
-self.addEventListener('install', (e) => { self.skipWaiting(); });
+const PRECACHE_LIST = typeof PRECACHE !== 'undefined' ? PRECACHE : [];
+
+self.addEventListener('install', (e) => {
+  self.skipWaiting();
+  // Un fichier qui échoue n'empêche pas les autres d'être gardés.
+  e.waitUntil(caches.open(CACHE).then((c) => Promise.allSettled(PRECACHE_LIST.map((u) => c.add(u)))));
+});
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
     for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
@@ -35,7 +41,7 @@ self.addEventListener('fetch', (e) => {
         if (res.ok) c.put(req, res.clone());
         return res;
       } catch {
-        return (await c.match(req)) || (await c.match(self.registration.scope)) || Response.error();
+        return (await c.match(req)) || (await c.match(self.registration.scope)) || (await c.match('./')) || Response.error();
       }
     })());
   }

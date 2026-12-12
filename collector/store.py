@@ -49,7 +49,8 @@ def upsert_events(client, events: list[Event], seen_at: datetime | None = None) 
         try:
             client.table("events").upsert(batch, on_conflict="id").execute()
         except Exception as exc:
-            if not any(c in str(exc) for c in NEW_COLUMNS):
+            missing_column = "PGRST204" in str(exc) or "Could not find the" in str(exc)
+            if not (missing_column and any(c in str(exc) for c in NEW_COLUMNS)):
                 raise
             log.warning("colonnes de réservation absentes de la base (migration 0009 à passer) : envoi sans elles")
             batch = [{k: v for k, v in r.items() if k not in NEW_COLUMNS} for r in batch]

@@ -65,6 +65,28 @@ function walk(dir) {
 }
 
 walk(dist);
+
+// Hors connexion : le service worker met de côté TOUS les fichiers de l'appli dès la première visite
+// (sinon une page jamais ouverte, comme la fiche d'une sortie, ne s'afficherait pas sans réseau).
+function list(dir, out = []) {
+  for (const f of readdirSync(dir)) {
+    const p = join(dir, f);
+    if (statSync(p).isDirectory()) list(p, out); else out.push(p);
+  }
+  return out;
+}
+const rel = (p) => base + '/' + p.slice(dist.length + 1).split('\\').join('/');
+const precache = [
+  ...list(join(dist, '_expo')).filter((p) => /\.(js|css)$/.test(p)),
+  ...list(join(dist, 'fonts')),
+  join(dist, 'icon-192.png'), join(dist, 'manifest.json'),
+].map(rel).concat([base + '/', base + '/mes-sorties']);
+const version = createHash('sha256').update(precache.join('\n')).digest('hex').slice(0, 12);
+const swPath = join(dist, 'sw.js');
+let sw = readFileSync(swPath, 'utf8');
+if (!sw.includes("const CACHE = 'sef-v1';")) throw new Error('sw.js : marqueur CACHE introuvable');
+sw = sw.replace("const CACHE = 'sef-v1';", `const CACHE = 'sef-${version}';\nconst PRECACHE = ${JSON.stringify(precache)};`);
+writeFileSync(swPath, sw);
 writeFileSync(join(dist, '.nojekyll'), '');
 copyFileSync(join(dist, 'index.html'), join(dist, '404.html'));
 console.log('PWA OK');

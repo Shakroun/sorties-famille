@@ -107,3 +107,8 @@ def test_classify_sets_booking_and_keeps_only_safe_booking_link():
     assert e.booking_required is True and e.booking_url is None
     e = classify(ev(desc="Entrée libre", booking_url="https://billetterie.ville.fr/x"))
     assert e.booking_required is False and e.booking_url == "https://billetterie.ville.fr/x"
+
+
+def test_overlong_links_are_dropped_not_sent_to_the_database():
+    e = classify(ev(desc="Sur inscription", booking_url="https://ex.org/" + "a" * 1200))
+    assert e.booking_url is None and e.booking_required is True

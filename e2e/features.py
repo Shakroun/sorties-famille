@@ -92,6 +92,77 @@ async def test_home_and_map(ctx):
     await pg.close()
 
 
+async def test_newcomer_from_shared_link(p):
+    """Quelqu'un qui n'a jamais utilisé l'appli ouvre un lien partagé."""
+    b = await p.chromium.launch()
+    ctx = await b.new_context(viewport={"width": 390, "height": 844})
+    async def j(route, body, status=200): await route.fulfill(status=status, content_type="application/json", body=json.dumps(body))
+    await ctx.route("**/rest/v1/events?*", lambda r: j(r, EVS[1]))
+    await ctx.route("**/rest/v1/rpc/event_likes*", lambda r: j(r, [{"id": "oa:2", "likes": 9}]))
+    await ctx.route("**/rest/v1/activity*", lambda r: j(r, [], 201))
+    await ctx.route("https://accounts.google.com/**", lambda r: r.abort())
+    pg = await ctx.new_page()
+    errors = await watch(pg)
+    html = await (await ctx.request.get(BASE + "/?sortie=oa%3A2")).text()
+    check('property="og:image"' in html and "og.png" in html, "aperçu : og:image absent de la page partagée")
+    await pg.goto(BASE + "/?sortie=oa%3A2")
+    await pg.wait_for_url("**/event/**", timeout=10000)
+    await pg.get_by_text("Balade à poney").first.wait_for(timeout=10000)
+    check(await pg.get_by_text("On vous a partagé cette sortie", exact=False).count() > 0, "nouveau venu : invitation absente")
+    check(await pg.get_by_text("Réservation obligatoire").count() > 0, "fiche : réservation absente")
+    check(await pg.get_by_text("Réserver en ligne").count() > 0, "fiche : bouton Réserver absent")
+    await pg.screenshot(path="/tmp/partage-nouveau.png", full_page=True)
+    await pg.get_by_text("😍 Ça nous tente !").click()
+    await pg.wait_for_timeout(300)
+    check(await pg.get_by_text("💛 On y vaaaa !").count() == 0, "nouveau venu : « On y va » affiché sans compte")
+    await pg.get_by_text("📤 Partager").click()
+    await pg.wait_for_timeout(300)
+    check(await pg.get_by_text("WhatsApp", exact=True).count() > 0, "partage : choix WhatsApp absent (navigateur sans menu de partage)")
+    real = [e for e in errors if "Minified React error #418" not in e]
+    check(not real, f"lien partagé : erreurs {real[:2]}")
+    await b.close()
+
+
+async def test_offline_saved_outings_and_tour(p):
+    b, ctx = await setup(p)
+    saved = [{"id": 1, "user_id": "u1", "event_id": "oa:2", "title": "Balade à poney", "starts_at": "2099-12-12T13:00:00Z",
+              "ends_at": "2099-12-12T15:00:00Z", "address": "Ferme", "commune": "Houilles", "source_url": "https://ex.org",
+              "attended": None, "rating": None, "remind": ["2h"], "category": "nature"}]
+    async def j(route, body, status=200): await route.fulfill(status=status, content_type="application/json", body=json.dumps(body))
+    await ctx.route("**/rest/v1/saved_events*", lambda r: j(r, saved))
+    pg = await ctx.new_page()
+    await pg.goto(BASE + "/mes-sorties")
+    await pg.get_by_text("Balade à poney").first.wait_for(timeout=10000)
+    check(await pg.get_by_text("Nos badges").count() > 0, "Mes sorties : badges absents")
+    await pg.evaluate("navigator.serviceWorker.ready")
+    await pg.reload(); await pg.get_by_text("Balade à poney").first.wait_for(timeout=10000)
+    await pg.screenshot(path="/tmp/mes-sorties.png", full_page=True)
+    await ctx.route("**/rest/v1/**", lambda r: r.abort())
+    await ctx.set_offline(True)
+    await pg.reload()
+    try:
+        await pg.get_by_text("Balade à poney").first.wait_for(timeout=10000)
+    except Exception:
+        failures.append("hors connexion : Mes sorties vide")
+    await pg.get_by_text("Balade à poney").first.click()
+    try:
+        await pg.get_by_text("Ferme", exact=False).first.wait_for(timeout=8000)
+    except Exception:
+        failures.append("hors connexion : la fiche d'une sortie gardée ne s'ouvre pas")
+    await ctx.set_offline(False)
+    # Visite guidée : première visite seulement.
+    pg2 = await ctx.new_page()
+    await pg2.add_init_script("localStorage.removeItem('tour.seen')")
+    await pg2.goto(BASE + "/")
+    try:
+        await pg2.get_by_text("😍 Ça nous tente !").first.wait_for(timeout=8000)
+        await pg2.screenshot(path="/tmp/visite.png")
+        await pg2.get_by_text("Passer").click()
+    except Exception:
+        failures.append("visite guidée absente à la première visite")
+    await b.close()
+
+
 async def main():
     async with async_playwright() as p:
         b, ctx = await setup(p)
@@ -101,6 +172,11 @@ async def main():
             except Exception as exc:
                 failures.append(f"{t.__name__}: {exc}"[:300])
         await b.close()
+        for t in (test_newcomer_from_shared_link, test_offline_saved_outings_and_tour):
+            try:
+                await t(p)
+            except Exception as exc:
+                failures.append(f"{t.__name__}: {exc}"[:300])
     print("OK" if not failures else "ÉCHECS:\n" + "\n".join(failures))
     sys.exit(1 if failures else 0)
 

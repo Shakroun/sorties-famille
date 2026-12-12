@@ -95,3 +95,48 @@ alter table activity add constraint activity_kind_check
 -- 5. Type de chaque sortie gardée (pour les badges : « Petits artistes », « Explorateurs de médiathèques »…).
 alter table saved_events add column if not exists category text
   check (category is null or category in ('atelier','spectacle','fete','sport','nature','culture','autre'));
+
+-- 6. Avis impossibles à truquer depuis l'appli (revue de sécurité) :
+--    une sortie gardée recopie toujours le titre, la commune et les dates de la VRAIE sortie,
+--    et un avis n'est possible qu'après la sortie, si la famille y est allée.
+create or replace function saved_events_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare ev events%rowtype;
+begin
+  if auth.uid() is not null then  -- demande venant de l'appli (compte connecté), pas des tâches du serveur
+    if tg_op = 'INSERT' then
+      select * into ev from events where id = new.event_id;
+      if not found then raise exception 'sortie inconnue'; end if;
+      new.title := ev.title; new.commune := ev.commune; new.address := ev.address;
+      new.starts_at := ev.starts_at; new.ends_at := ev.ends_at; new.source_url := ev.source_url;
+      new.category := ev.category;
+    else
+      new.user_id := old.user_id; new.event_id := old.event_id; new.title := old.title; new.commune := old.commune;
+      new.address := old.address; new.starts_at := old.starts_at; new.ends_at := old.ends_at;
+      new.source_url := old.source_url; new.category := old.category;
+    end if;
+  end if;
+  if new.rating is not null and (new.attended is not true or now() < new.ends_at) then
+    raise exception 'avis possible seulement après la sortie, si vous y êtes allés';
+  end if;
+  return new;
+end $$;
+revoke execute on function saved_events_guard() from public;
+create trigger saved_events_guard before insert or update on saved_events
+  for each row execute function saved_events_guard();
+
+-- Discrétion : le nombre n'apparaît qu'à partir de 3 familles, seulement pour des avis donnés après la sortie,
+-- et jamais pour une sortie masquée.
+create or replace function likes_for(t text, c text) returns int
+language sql stable security definer set search_path = public as $$
+  select case when n >= 3 then n else 0 end
+    from (select count(distinct s.user_id)::int as n from saved_events s
+           where s.rating = 'bien' and s.attended is true
+             and lower(s.title) = lower(t) and s.commune is not distinct from c) x
+$$;
+revoke execute on function likes_for(text, text) from public, anon, authenticated;
+
+create or replace function event_likes(ids text[]) returns table (id text, likes int)
+language sql stable security definer set search_path = public as $$
+  select e.id, likes_for(e.title, e.commune) from events e where e.id = any(ids[1:200]) and not e.hidden
+$$;

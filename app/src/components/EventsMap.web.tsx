@@ -67,7 +67,7 @@ export function EventsMap({ events, center, radiusKm }: { events: EventItem[]; c
     if (!map.current || !layer.current) return;
     layer.current.clearLayers();
     L.circleMarker([center.lat, center.lon], { radius: 8, color: '#FFFFFF', weight: 3, fillColor: colors.ink, fillOpacity: 1 })
-      .bindTooltip(center.label).addTo(layer.current);
+      .bindTooltip(document.createTextNode(center.label)).addTo(layer.current);
     const pins = groupByPlace(events);
     for (const pin of pins) {
       const cat = catStyle(pin.events[0].category);

@@ -26,12 +26,14 @@ export type SavedOuting = {
   category?: string | null;
 };
 
-const CACHE_KEY = 'saved.cache.v1';
+export const SAVED_CACHE_PREFIX = 'saved.cache.v1:';
 
-/** Dernière liste connue de « Mes sorties » (lisible sans réseau). */
-export async function readSavedCache(): Promise<SavedOuting[]> {
+/** Dernière liste connue de « Mes sorties » du compte connecté (lisible sans réseau, jamais par un autre compte). */
+export async function readSavedCache(uid?: string | null): Promise<SavedOuting[]> {
+  const id = uid === undefined ? await userId().catch(() => null) : uid;
+  if (!id) return [];
   try {
-    const raw = await AsyncStorage.getItem(CACHE_KEY);
+    const raw = await AsyncStorage.getItem(SAVED_CACHE_PREFIX + id);
     return raw ? (JSON.parse(raw) as SavedOuting[]) : [];
   } catch {
     return [];
@@ -86,10 +88,12 @@ export async function isSaved(eventId: string): Promise<boolean> {
 }
 
 export async function listSaved(): Promise<SavedOuting[]> {
+  const uid = await userId().catch(() => null);
+  if (!uid) return [];
   const { data, error } = await supabase.from('saved_events').select('*').order('starts_at', { ascending: true });
-  if (error) return readSavedCache();
+  if (error) return readSavedCache(uid);
   const rows = (data ?? []) as SavedOuting[];
-  AsyncStorage.setItem(CACHE_KEY, JSON.stringify(rows.slice(-200))).catch(() => undefined);
+  AsyncStorage.setItem(SAVED_CACHE_PREFIX + uid, JSON.stringify(rows.slice(-200))).catch(() => undefined);
   return rows;
 }
 

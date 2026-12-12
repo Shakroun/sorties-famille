@@ -3,7 +3,7 @@ import { answerFeedback, defaultReminders, isSaved, listSaved, pendingFeedback, 
 import { makeEvent } from '../test-utils/makeEvent';
 
 const rows: any[] = [];
-const mockState = { offline: false, oldDb: false };
+const mockState: { offline: boolean; oldDb: boolean; uid: string | null } = { offline: false, oldDb: false, uid: 'u1' };
 const mockLog = jest.fn();
 jest.mock('../src/lib/activity', () => ({ logActivity: (...a: any[]) => mockLog(...a) }));
 jest.mock('../src/lib/supabase', () => {
@@ -20,7 +20,7 @@ jest.mock('../src/lib/supabase', () => {
   };
   return {
     supabase: {
-      auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }) },
+      auth: { getUser: async () => ({ data: { user: mockState.uid ? { id: mockState.uid } : null } }) },
       from: () => ({
         upsert: async (r: any) => {
           if (mockState.oldDb && 'category' in r) return { error: { message: "Could not find the 'category' column of 'saved_events'" } };
@@ -38,7 +38,7 @@ jest.mock('../src/lib/supabase', () => {
   };
 });
 
-beforeEach(() => { rows.length = 0; mockLog.mockClear(); AsyncStorage.clear(); mockState.offline = false; mockState.oldDb = false; });
+beforeEach(() => { rows.length = 0; mockLog.mockClear(); AsyncStorage.clear(); mockState.offline = false; mockState.oldDb = false; mockState.uid = 'u1'; });
 
 it('saving keeps the chosen reminders, and the last choice becomes the default', async () => {
   expect(await defaultReminders()).toEqual(['2h']);
@@ -87,5 +87,17 @@ it('without network, Mes sorties shows the last known list', async () => {
   await saveEvent(makeEvent({ id: 'e1', title: 'Conte' }));
   expect((await listSaved()).map((r) => r.title)).toEqual(['Conte']);
   mockState.offline = true;
+  expect((await listSaved()).map((r) => r.title)).toEqual(['Conte']);
+});
+
+it('the offline copy belongs to one account: signed out or another account never sees it', async () => {
+  await saveEvent(makeEvent({ id: 'e1', title: 'Conte' }));
+  await listSaved();
+  mockState.offline = true;
+  mockState.uid = null;
+  expect(await listSaved()).toEqual([]);
+  mockState.uid = 'u2';
+  expect(await listSaved()).toEqual([]);
+  mockState.uid = 'u1';
   expect((await listSaved()).map((r) => r.title)).toEqual(['Conte']);
 });
