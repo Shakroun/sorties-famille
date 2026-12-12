@@ -22,3 +22,23 @@ it('matchesDays keeps an event overlapping a chosen Paris weekday', () => {
   expect(matchesDays(e, [3])).toBe(false);
   expect(matchesDays(e, [])).toBe(true);
 });
+
+
+it('extra places: at most 3, names trimmed and kept short, nothing else stored', async () => {
+  const { savePrefs, loadPrefs, DEFAULT_PREFS } = require('../src/lib/prefs');
+  const pl = (name: string) => ({ name, label: 'Houilles', insee: '78311', lat: 48.92, lon: 2.18, extra: 'x' });
+  await savePrefs({ ...DEFAULT_PREFS, places: [pl('  Chez mamie  '), pl('Vacances'), pl('Nounou'), pl('Trop')] });
+  const p = await loadPrefs();
+  expect(p.places.map((x: any) => x.name)).toEqual(['Chez mamie', 'Vacances', 'Nounou']);
+  expect(Object.keys(p.places[0]).sort()).toEqual(['insee', 'label', 'lat', 'lon', 'name']);
+});
+
+it('active place: the main place by default, a saved one once chosen, back to main if it was removed', async () => {
+  const { activePlace, DEFAULT_PREFS } = require('../src/lib/prefs');
+  const home = { label: 'Sartrouville', lat: 48.9, lon: 2.1 };
+  const mamie = { name: 'Chez mamie', label: 'Houilles', lat: 48.92, lon: 2.18 };
+  const p = { ...DEFAULT_PREFS, place: home, places: [mamie] };
+  expect(activePlace(p, null)).toEqual(home);
+  expect(activePlace(p, 'Chez mamie')).toEqual(mamie);
+  expect(activePlace(p, 'Vacances')).toEqual(home);
+});

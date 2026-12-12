@@ -3,10 +3,12 @@ import { HomeScreen } from '../src/screens/HomeScreen';
 import { DEFAULT_PREFS } from '../src/lib/prefs';
 
 const mockFetch = jest.fn();
+let mockPrefsOver: any = {};
+beforeEach(() => { mockPrefsOver = {}; require('@react-native-async-storage/async-storage').clear(); });
 jest.mock('../src/lib/api', () => ({ fetchEvents: (...a: any[]) => mockFetch(...a) }));
 jest.mock('../src/lib/prefs', () => {
   const real = jest.requireActual('../src/lib/prefs');
-  return { ...real, loadPrefs: async () => ({ ...real.DEFAULT_PREFS, place: { label: 'Houilles', lat: 48.9, lon: 2.1 } }) };
+  return { ...real, loadPrefs: async () => ({ ...real.DEFAULT_PREFS, place: { label: 'Houilles', lat: 48.9, lon: 2.1 }, ...mockPrefsOver }) };
 });
 jest.mock('../src/components/FeedbackCard', () => ({ FeedbackCard: () => null }));
 jest.mock('../src/lib/activity', () => ({ logActivity: jest.fn() }));
@@ -68,4 +70,22 @@ it('search box and the Free chip narrow the list; clearing the search brings eve
   await fireEvent.press(screen.getByText('🆓 Gratuit'));
   expect(screen.queryByText('Balade à poney')).toBeNull();
   expect(screen.getByText('Conte de Noël')).toBeTruthy();
+});
+
+it('saved places appear as one-tap switches and the list follows the chosen place', async () => {
+  mockPrefsOver = { places: [{ name: 'Chez mamie', label: 'Rouen', lat: 49.44, lon: 1.1 }] };
+  mockFetch.mockResolvedValue([]);
+  await render(<HomeScreen />);
+  await fireEvent.press(await screen.findByText('📍 Chez mamie'));
+  await waitFor(() => expect(mockFetch.mock.calls[mockFetch.mock.calls.length - 1][0].place).toMatchObject({ label: 'Rouen' }));
+  expect(await screen.findByText(/Autour de Rouen/)).toBeTruthy();
+  await fireEvent.press(screen.getByText('🏠 Houilles'));
+  await waitFor(() => expect(mockFetch.mock.calls[mockFetch.mock.calls.length - 1][0].place).toMatchObject({ label: 'Houilles' }));
+});
+
+it('no saved places: no place switch is shown', async () => {
+  mockFetch.mockResolvedValue([]);
+  await render(<HomeScreen />);
+  await screen.findByText(/Autour de Houilles/);
+  expect(screen.queryByText('🏠 Houilles')).toBeNull();
 });

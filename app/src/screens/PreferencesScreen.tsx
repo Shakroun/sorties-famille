@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { colors, fonts } from '../constants/ui';
 import { fr } from '../i18n/fr';
 import { getCurrentPlace, searchCommunes } from '../lib/location';
-import { DEFAULT_PREFS, loadPrefs, savePrefs, type Place, type Prefs } from '../lib/prefs';
+import { DEFAULT_PREFS, loadPrefs, MAX_PLACES, savePrefs, type Place, type Prefs } from '../lib/prefs';
 import { syncPrefsToAccount } from '../lib/sync';
 
 const DISTANCES = [5, 10, 20, 30, 50, 100];
@@ -26,6 +26,10 @@ export function PreferencesScreen() {
   const [results, setResults] = useState<Place[]>([]);
   const [denied, setDenied] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newQuery, setNewQuery] = useState('');
+  const [newResults, setNewResults] = useState<Place[]>([]);
 
   useEffect(() => { loadPrefs().then((loaded) => { setP(loaded); setSearching(!loaded.place); }); }, []);
   useEffect(() => {
@@ -33,6 +37,19 @@ export function PreferencesScreen() {
     searchCommunes(query).then((r) => alive && setResults(r));
     return () => { alive = false; };
   }, [query]);
+
+  useEffect(() => {
+    let alive = true;
+    searchCommunes(newQuery).then((r) => alive && setNewResults(r));
+    return () => { alive = false; };
+  }, [newQuery]);
+
+  const addPlace = (r: Place) => {
+    const name = newName.trim().slice(0, 30) || r.label;
+    const others = p.places.filter((x) => x.name !== name);
+    setP({ ...p, places: [...others, { ...r, name }].slice(0, MAX_PLACES) });
+    setAdding(false); setNewName(''); setNewQuery('');
+  };
 
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const thisYear = new Date().getFullYear();
@@ -74,6 +91,32 @@ export function PreferencesScreen() {
             </Pressable>
           ))}
         </View>
+      ) : null}
+
+      <Text style={[styles.h, styles.hGap]}>{fr.prefs.otherPlaces}</Text>
+      <Text style={styles.hint}>{fr.prefs.otherPlacesHint}</Text>
+      {p.places.map((x) => (
+        <View key={x.name} style={styles.placeRow}>
+          <Text style={[styles.value, { flex: 1 }]}>📍 {x.name} · {x.label}</Text>
+          <Pressable onPress={() => setP({ ...p, places: p.places.filter((y) => y.name !== x.name) })}
+            accessibilityLabel={`Retirer ${x.name}`} hitSlop={10}>
+            <Text style={styles.remove}>✕</Text>
+          </Pressable>
+        </View>
+      ))}
+      {adding ? (
+        <View style={{ gap: 8 }}>
+          <TextInput placeholderTextColor="#9AA7C7" style={styles.input} placeholder={fr.prefs.placeName} value={newName} onChangeText={setNewName} maxLength={30} />
+          <TextInput placeholderTextColor="#9AA7C7" style={styles.input} placeholder={fr.prefs.placeCommune} value={newQuery} onChangeText={setNewQuery} />
+          {newResults.map((r) => (
+            <Pressable key={`n-${r.insee}-${r.label}`} onPress={() => addPlace(r)}>
+              <Text style={styles.result}>{r.label}</Text>
+            </Pressable>
+          ))}
+          <Chip label={fr.prefs.cancel} on={false} onPress={() => { setAdding(false); setNewName(''); setNewQuery(''); }} />
+        </View>
+      ) : p.places.length < MAX_PLACES ? (
+        <View style={styles.row}><Chip label={fr.prefs.addPlace} on={false} onPress={() => setAdding(true)} /></View>
       ) : null}
 
       </View>
@@ -139,6 +182,8 @@ const styles = StyleSheet.create({
   chipTextOn: { fontFamily: fonts.bodyBold, fontSize: 14, color: '#FFFFFF' },
   input: { fontFamily: fonts.body, fontSize: 15, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.paper, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 11, color: colors.ink },
   result: { fontFamily: fonts.bodySemi, fontSize: 15, paddingVertical: 11, paddingHorizontal: 4, borderBottomWidth: 1, borderColor: colors.line, color: colors.ink },
+  placeRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  remove: { fontSize: 16, color: colors.inkSoft, paddingHorizontal: 6 },
   warn: { fontFamily: fonts.bodySemi, color: '#C2410C' },
   save: { backgroundColor: colors.ink, paddingVertical: 15, borderRadius: 999, alignItems: 'center', marginTop: 4 },
   saveText: { fontFamily: fonts.bodyBold, fontSize: 16, color: '#FFFFFF' },

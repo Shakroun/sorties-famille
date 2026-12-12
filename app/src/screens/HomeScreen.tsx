@@ -12,7 +12,7 @@ import { fetchEvents, type EventItem } from '../lib/api';
 import { dayKey, fullDay, nextDaysWindow, todayWindow, tomorrowWindow, weekendWindow, type Window } from '../lib/dates';
 import { applyFilters } from '../lib/filters';
 import { cacheKey, readCache, writeCache } from '../lib/eventsCache';
-import { loadPrefs, type Prefs } from '../lib/prefs';
+import { activePlace, loadActivePlaceName, loadPrefs, saveActivePlaceName, type Prefs } from '../lib/prefs';
 import { supabase } from '../lib/supabase';
 import { onSignedIn } from '../lib/sync';
 
@@ -30,6 +30,7 @@ export function HomeScreen() {
   const [filter, setFilter] = useState<string | null>(null);
   const [freeOnly, setFreeOnly] = useState(false);
   const [query, setQuery] = useState('');
+  const [placeName, setPlaceName] = useState<string | null>(null);
   const [error, setError] = useState(false);
 
   useEffect(() => {
@@ -41,6 +42,7 @@ export function HomeScreen() {
         loadPrefs().then((p) => { setPrefs(p); setRadius(p.radiusKm); });
       }
     });
+    loadActivePlaceName().then(setPlaceName);
     loadPrefs().then((p) => { setPrefs(p); setRadius(p.radiusKm); });
     logActivity('visit');
     return () => sub.subscription.unsubscribe();
@@ -53,21 +55,30 @@ export function HomeScreen() {
     router.replace('/preferences');
   }, []);
 
+  const place = prefs ? activePlace(prefs, placeName) : null;
+
+  const choosePlace = (name: string | null) => {
+    setPlaceName(name);
+    saveActivePlaceName(name);
+    if (prefs) setRadius(prefs.radiusKm);
+  };
+
   const load = useCallback(async () => {
-    if (!prefs || radius == null || !prefs.place) return;
+    if (!prefs || radius == null || !place) return;
     setError(false);
-    const key = cacheKey(mode, prefs.place, radius);
+    const key = cacheKey(mode, place, radius);
     const cached = await readCache(key);
     setEvents(cached && cached.length ? cached : null);  // affichage immédiat si on a déjà une liste
     const now = new Date();
     try {
-      const fresh = await fetchEvents(prefs, WINDOWS[mode](now), radius);
+      const fresh = await fetchEvents({ ...prefs, place }, WINDOWS[mode](now), radius);
       setEvents(fresh);
       writeCache(key, fresh);
     } catch {
       if (!cached?.length) { setError(true); setEvents([]); }
     }
-  }, [prefs, mode, radius]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefs, mode, radius, place?.lat, place?.lon, place?.label]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -114,7 +125,20 @@ export function HomeScreen() {
     <View>
       <FeedbackCard />
       <Text style={styles.title}>{fr.home.titles[mode]}</Text>
-      {prefs?.place ? <Text style={styles.sub}>{fr.home.around(prefs.place.label, radius ?? prefs.radiusKm)}</Text> : null}
+      {prefs && prefs.places.length > 0 && prefs.place ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.places} style={styles.placesWrap}>
+          {[{ key: null as string | null, text: `🏠 ${prefs.place.label}` }, ...prefs.places.map((x) => ({ key: x.name as string | null, text: `📍 ${x.name}` }))].map(({ key, text }) => {
+            const activeKey = placeName && prefs.places.some((x) => x.name === placeName) ? placeName : null;
+            const on = key === activeKey;
+            return (
+              <Pressable key={key ?? 'home'} onPress={() => choosePlace(key)} style={[styles.placeChip, on && styles.placeChipOn]} accessibilityState={{ selected: on }}>
+                <Text style={[styles.placeText, on && styles.placeTextOn]}>{text}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
+      {place ? <Text style={styles.sub}>{fr.home.around(place.label, radius ?? prefs!.radiusKm)}</Text> : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.segment} style={styles.segmentWrap}>
         {MODES.map((m) => (
           <Pressable key={m} onPress={() => setMode(m)} style={[styles.segmentItem, mode === m && styles.segmentOn]} accessibilityState={{ selected: mode === m }}>
@@ -207,6 +231,12 @@ const styles = StyleSheet.create({
   pad: { padding: 18, paddingBottom: 40, maxWidth: 720, width: '100%', alignSelf: 'center' },
   title: { fontFamily: fonts.display, fontSize: 30, lineHeight: 34, color: colors.ink },
   sub: { fontFamily: fonts.body, fontSize: 15, color: colors.inkSoft, marginTop: 4 },
+  placesWrap: { marginTop: 10, flexGrow: 0 },
+  places: { gap: 8 },
+  placeChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.line },
+  placeChipOn: { backgroundColor: colors.sun, borderColor: colors.ink },
+  placeText: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.ink },
+  placeTextOn: { fontFamily: fonts.bodyBold },
   segmentWrap: { marginTop: 16, flexGrow: 0 },
   segment: { flexDirection: 'row', backgroundColor: '#E6ECFB', borderRadius: 999, padding: 4 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 14, marginTop: 14 },

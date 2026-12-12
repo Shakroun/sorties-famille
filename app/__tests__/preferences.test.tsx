@@ -34,3 +34,19 @@ it('saving prefs persists birth years only', async () => {
   expect(Object.keys(saved).filter((k) => /child|name|enfant/i.test(k))).toEqual([]);
   expect(saved.place).toEqual({ label: 'Houilles', insee: '78311', lat: 48.92, lon: 2.18 });
 });
+
+it('adds a named extra place (up to 3) and removes it', async () => {
+  await AsyncStorage.setItem('prefs.v1', JSON.stringify({ place: { label: 'Sartrouville', lat: 48.9, lon: 2.1 } }));
+  await render(<PreferencesScreen />);
+  await fireEvent.press(await screen.findByText('➕ Ajouter un lieu'));
+  await fireEvent.changeText(screen.getByPlaceholderText('Nom du lieu (ex. Chez mamie)'), 'Chez mamie');
+  await fireEvent.changeText(screen.getByPlaceholderText('Commune de ce lieu'), 'houil');
+  await fireEvent.press(await screen.findByText('Houilles'));
+  expect(await screen.findByText('📍 Chez mamie · Houilles')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Enregistrer'));
+  await waitFor(async () => expect(JSON.parse((await AsyncStorage.getItem('prefs.v1'))!).places).toHaveLength(1));
+  const saved = JSON.parse((await AsyncStorage.getItem('prefs.v1'))!);
+  expect(saved.places[0]).toMatchObject({ name: 'Chez mamie', label: 'Houilles' });
+  await fireEvent.press(screen.getByLabelText('Retirer Chez mamie'));
+  expect(screen.queryByText('📍 Chez mamie · Houilles')).toBeNull();
+});
