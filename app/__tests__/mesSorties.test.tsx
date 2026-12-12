@@ -51,3 +51,12 @@ it('Mes sorties empty state explains how to save', async () => {
   await render(<MesSortiesScreen />);
   expect(await screen.findByText(/Ça nous tente/)).toBeTruthy();
 });
+
+it('shows the family badges: won ones and the next ones to win', async () => {
+  mockSaved = [row({ id: 1, category: 'atelier' })];
+  await render(<MesSortiesScreen />);
+  expect(await screen.findByText('Nos badges')).toBeTruthy();
+  expect(screen.getByText('Première sortie')).toBeTruthy();
+  expect(screen.getByText('Petits artistes')).toBeTruthy();
+  expect(screen.getByText('1/3')).toBeTruthy();
+});

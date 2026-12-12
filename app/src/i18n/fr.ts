@@ -34,10 +34,21 @@ export const fr = {
     error: 'La carte ne peut pas s’afficher pour le moment. La liste reste disponible.',
     webOnly: 'La carte est disponible sur la version web de l’appli.',
   },
+  tour: {
+    steps: [
+      { title: '😍 Ça nous tente !', text: 'Une sortie vous plaît ? Appuyez sur « Ça nous tente ! » : elle est gardée pour vous.' },
+      { title: '🔔 Les rappels', text: 'Choisissez quand être prévenu : 30 minutes, 2 heures avant, la veille au soir… Un ou plusieurs rappels, comme vous voulez.' },
+      { title: '⭐ Mes sorties', text: "L'étoile en haut de l'écran rassemble vos sorties gardées, et les badges de la famille." },
+    ],
+    next: 'Suivant',
+    skip: 'Passer',
+    start: "C'est parti !",
+  },
   mine: {
     title: 'Mes sorties',
     upcoming: 'À venir',
     past: 'Passées',
+    badges: 'Nos badges',
     empty: 'Aucune sortie pour l’instant. Sur une sortie qui vous plaît, appuyez sur « 😍 Ça nous tente ! » : elle apparaîtra ici, et vous choisirez quand être prévenu.',
   },
   feedback: {

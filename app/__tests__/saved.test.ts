@@ -3,6 +3,7 @@ import { answerFeedback, defaultReminders, isSaved, listSaved, pendingFeedback, 
 import { makeEvent } from '../test-utils/makeEvent';
 
 const rows: any[] = [];
+const mockState = { offline: false, oldDb: false };
 const mockLog = jest.fn();
 jest.mock('../src/lib/activity', () => ({ logActivity: (...a: any[]) => mockLog(...a) }));
 jest.mock('../src/lib/supabase', () => {
@@ -13,7 +14,7 @@ jest.mock('../src/lib/supabase', () => {
       is: (c: string, v: any) => { filters.push((r) => r[c] === v || (v === null && r[c] == null)); return api; },
       lt: (c: string, v: any) => { filters.push((r) => r[c] < v); return api; },
       order: () => api,
-      then: (res: any) => res({ data: rows.filter((r) => filters.every((f) => f(r))), error: null }),
+      then: (res: any) => res(mockState.offline ? { data: null, error: { message: 'Failed to fetch' } } : { data: rows.filter((r) => filters.every((f) => f(r))), error: null }),
     };
     return api;
   };
@@ -21,7 +22,10 @@ jest.mock('../src/lib/supabase', () => {
     supabase: {
       auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }) },
       from: () => ({
-        upsert: async (r: any) => { rows.push({ id: rows.length + 1, attended: null, ...r }); return { error: null }; },
+        upsert: async (r: any) => {
+          if (mockState.oldDb && 'category' in r) return { error: { message: "Could not find the 'category' column of 'saved_events'" } };
+          rows.push({ id: rows.length + 1, attended: null, ...r }); return { error: null };
+        },
         delete: () => ({ eq: (_c: string, uid: string) => ({ eq: async (_c2: string, eid: string) => { const i = rows.findIndex((r) => r.user_id === uid && r.event_id === eid); if (i >= 0) rows.splice(i, 1); return { error: null }; } }) }),
         select: () => q(),
         update: (v: any) => ({ eq: (c: string, val: any) => {
@@ -34,7 +38,7 @@ jest.mock('../src/lib/supabase', () => {
   };
 });
 
-beforeEach(() => { rows.length = 0; mockLog.mockClear(); AsyncStorage.clear(); });
+beforeEach(() => { rows.length = 0; mockLog.mockClear(); AsyncStorage.clear(); mockState.offline = false; mockState.oldDb = false; });
 
 it('saving keeps the chosen reminders, and the last choice becomes the default', async () => {
   expect(await defaultReminders()).toEqual(['2h']);
@@ -68,4 +72,20 @@ it('listSaved returns all saved outings', async () => {
   await saveEvent(makeEvent({ id: 'a' }));
   await saveEvent(makeEvent({ id: 'b' }));
   expect((await listSaved()).map((r) => r.event_id)).toEqual(['a', 'b']);
+});
+
+it('saving copies the kind of outing (for badges), and still works before the database knows that column', async () => {
+  await saveEvent(makeEvent({ id: 'e1', category: 'culture' }));
+  expect(rows[0].category).toBe('culture');
+  mockState.oldDb = true;
+  await saveEvent(makeEvent({ id: 'e2', category: 'nature' }));
+  expect(rows[1].event_id).toBe('e2');
+  expect(rows[1].category).toBeUndefined();
+});
+
+it('without network, Mes sorties shows the last known list', async () => {
+  await saveEvent(makeEvent({ id: 'e1', title: 'Conte' }));
+  expect((await listSaved()).map((r) => r.title)).toEqual(['Conte']);
+  mockState.offline = true;
+  expect((await listSaved()).map((r) => r.title)).toEqual(['Conte']);
 });

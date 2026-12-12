@@ -1,6 +1,7 @@
 import type { Window } from './dates';
 import { childAges } from './dates';
 import { matchesDays, type Prefs } from './prefs';
+import { readSavedCache } from './saved';
 import { supabase } from './supabase';
 
 export type EventItem = {
@@ -37,10 +38,27 @@ export async function fetchLikes(ids: string[]): Promise<Record<string, number>>
   }
 }
 
+/** Sans réseau : la sortie telle que le téléphone l'a gardée (« Mes sorties »). */
+async function offlineEvent(id: string): Promise<EventItem | null> {
+  const s = (await readSavedCache()).find((x) => x.event_id === id);
+  if (!s) return null;
+  return {
+    id: s.event_id, source: '', title: s.title, summary: null, starts_at: s.starts_at, ends_at: s.ends_at,
+    address: s.address, commune: s.commune, postcode: null, price_min: null, is_free: null, age_min: null, age_max: null,
+    category: s.category ?? 'autre', organizer: null, is_municipal: false, source_url: s.source_url ?? '', image_url: null,
+    event_lat: NaN, event_lon: NaN, distance_km: NaN,
+  };
+}
+
 export async function fetchEvent(id: string): Promise<EventItem | null> {
   // « * » : les nouvelles colonnes (réservation…) arrivent dès qu'elles existent dans la base.
-  const { data } = await supabase.from('events').select('*').eq('id', id).maybeSingle();
-  if (!data) return null;
+  let data: any = null;
+  let error: any = null;
+  try {
+    ({ data, error } = await supabase.from('events').select('*').eq('id', id).maybeSingle());
+  } catch (e) { error = e; }
+  if (error) return offlineEvent(id);
+  if (!data) return (await offlineEvent(id));
   const likes = await fetchLikes([id]);
   return { ...(data as EventItem), likes: likes[id] ?? 0 };
 }

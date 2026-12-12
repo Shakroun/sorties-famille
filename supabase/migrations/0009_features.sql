@@ -91,3 +91,7 @@ alter table profiles add constraint profiles_extra_places_shape check (
 alter table activity drop constraint if exists activity_kind_check;
 alter table activity add constraint activity_kind_check
   check (kind in ('visit', 'weekly_click', 'source_click', 'attended', 'share', 'share_open'));
+
+-- 5. Type de chaque sortie gardée (pour les badges : « Petits artistes », « Explorateurs de médiathèques »…).
+alter table saved_events add column if not exists category text
+  check (category is null or category in ('atelier','spectacle','fete','sport','nature','culture','autre'));

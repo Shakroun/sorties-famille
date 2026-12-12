@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts } from '../constants/ui';
 import { fr } from '../i18n/fr';
+import { computeBadges } from '../lib/badges';
 import { fullDay, hourLabel } from '../lib/dates';
 import { listSaved, type SavedOuting } from '../lib/saved';
 
@@ -36,6 +37,20 @@ export function MesSortiesScreen() {
           <Text style={styles.emptyText}>{fr.mine.empty}</Text>
         </View>
       ) : null}
+      {items.length > 0 ? (
+        <View style={styles.badgeBox}>
+          <Text style={styles.h2}>{fr.mine.badges}</Text>
+          <View style={styles.badges}>
+            {computeBadges(items).map((b) => (
+              <View key={b.id} style={[styles.badge, !b.earned && styles.badgeLocked]} accessibilityLabel={`${b.name}${b.earned ? '' : `, ${b.progress}`}`}>
+                <Text style={[styles.badgeEmoji, !b.earned && { opacity: 0.35 }]}>{b.emoji}</Text>
+                <Text style={styles.badgeName}>{b.name}</Text>
+                {!b.earned ? <Text style={styles.badgeProgress}>{b.progress}</Text> : null}
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
       {upcoming.length ? <Text style={styles.h}>{fr.mine.upcoming}</Text> : null}
       {upcoming.map((s) => <Item key={s.id} s={s} />)}
       {past.length ? <Text style={styles.h}>{fr.mine.past}</Text> : null}
@@ -48,6 +63,14 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
   pad: { padding: 18, gap: 10, paddingBottom: 48, maxWidth: 720, width: '100%', alignSelf: 'center' },
   h: { fontFamily: fonts.display, fontSize: 20, color: colors.ink, marginTop: 8 },
+  badgeBox: { backgroundColor: colors.card, borderRadius: 20, borderWidth: 1, borderColor: colors.line, padding: 14, gap: 10 },
+  h2: { fontFamily: fonts.display, fontSize: 18, color: colors.ink },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  badge: { width: 96, alignItems: 'center', gap: 2, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 16, backgroundColor: '#FFF6DA' },
+  badgeLocked: { backgroundColor: '#F1F4FB' },
+  badgeEmoji: { fontSize: 28 },
+  badgeName: { fontFamily: fonts.bodySemi, fontSize: 12, lineHeight: 15, color: colors.ink, textAlign: 'center' },
+  badgeProgress: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.inkSoft },
   item: { backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, padding: 14, gap: 2 },
   past: { opacity: 0.7 },
   title: { fontFamily: fonts.display, fontSize: 17, color: colors.ink },

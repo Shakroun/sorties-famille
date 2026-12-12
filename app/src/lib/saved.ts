@@ -23,7 +23,20 @@ export type SavedOuting = {
   id: number; event_id: string; title: string; starts_at: string; ends_at: string;
   address: string | null; commune: string | null; source_url: string | null;
   attended: boolean | null; rating: 'bien' | 'moyen' | null; remind: RemindCode[];
+  category?: string | null;
 };
+
+const CACHE_KEY = 'saved.cache.v1';
+
+/** Dernière liste connue de « Mes sorties » (lisible sans réseau). */
+export async function readSavedCache(): Promise<SavedOuting[]> {
+  try {
+    const raw = await AsyncStorage.getItem(CACHE_KEY);
+    return raw ? (JSON.parse(raw) as SavedOuting[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 async function userId(): Promise<string | null> {
   const { data } = await supabase.auth.getUser();
@@ -35,10 +48,16 @@ export async function saveEvent(e: EventItem, remind?: RemindCode[]): Promise<vo
   const uid = await userId();
   if (!uid) return;
   const codes = sortCodes(remind ?? (await defaultReminders()));
-  await supabase.from('saved_events').upsert({
+  const row = {
     user_id: uid, event_id: e.id, title: e.title, starts_at: e.starts_at, ends_at: e.ends_at,
-    address: e.address, commune: e.commune, source_url: e.source_url, remind: codes,
-  }, { onConflict: 'user_id,event_id' } as any);
+    address: e.address, commune: e.commune, source_url: e.source_url, remind: codes, category: e.category,
+  };
+  const { error } = await supabase.from('saved_events').upsert(row, { onConflict: 'user_id,event_id' } as any);
+  if (error && /category/.test(error.message ?? '')) {
+    // Base pas encore mise à jour (migration 0009) : on garde la sortie sans son type.
+    const { category: _c, ...rest } = row;
+    await supabase.from('saved_events').upsert(rest, { onConflict: 'user_id,event_id' } as any);
+  }
 }
 
 /** Change les rappels d'une sortie gardée ; le choix devient le choix par défaut. */
@@ -67,8 +86,11 @@ export async function isSaved(eventId: string): Promise<boolean> {
 }
 
 export async function listSaved(): Promise<SavedOuting[]> {
-  const { data } = await supabase.from('saved_events').select('*').order('starts_at', { ascending: true });
-  return (data ?? []) as SavedOuting[];
+  const { data, error } = await supabase.from('saved_events').select('*').order('starts_at', { ascending: true });
+  if (error) return readSavedCache();
+  const rows = (data ?? []) as SavedOuting[];
+  AsyncStorage.setItem(CACHE_KEY, JSON.stringify(rows.slice(-200))).catch(() => undefined);
+  return rows;
 }
 
 /** Sorties gardées terminées, sans réponse à « Vous y êtes allés ? ». */

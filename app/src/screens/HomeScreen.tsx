@@ -5,6 +5,7 @@ import { EventCard } from '../components/EventCard';
 import { EventsMap } from '../components/EventsMap';
 import { FeedbackCard } from '../components/FeedbackCard';
 import { GoogleButton } from '../components/GoogleButton';
+import { GuidedTour } from '../components/GuidedTour';
 import { LogoMark } from '../components/Logo';
 import { catStyle, colors, fonts } from '../constants/ui';
 import { fr } from '../i18n/fr';
@@ -204,6 +205,7 @@ export function HomeScreen() {
 
   return (
     <View style={styles.screen}>
+      <GuidedTour />
       {events == null ? (
         <View style={styles.pad}>{header}<ActivityIndicator style={{ marginTop: 48 }} color={colors.ink} /></View>
       ) : view === 'map' && events.length > 0 && place ? (

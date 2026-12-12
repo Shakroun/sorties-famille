@@ -72,3 +72,12 @@ def test_share_counters_accepted(db):
         db.execute("insert into activity (device_id, kind, event_id) values ('d', %s, 'e1')", (kind,))
     with pytest.raises(psycopg.errors.CheckViolation):
         db.execute("insert into activity (device_id, kind) values ('d', 'nimporte')")
+
+
+def test_saved_outing_keeps_its_kind_for_badges(db):
+    u = new_user(db)
+    db.execute("""insert into saved_events (user_id, event_id, title, starts_at, ends_at, category)
+                  values (%s, 'e1', 't', now(), now(), 'culture')""", (u,))
+    with pytest.raises(psycopg.errors.CheckViolation):
+        db.execute("""insert into saved_events (user_id, event_id, title, starts_at, ends_at, category)
+                      values (%s, 'e2', 't', now(), now(), 'nimporte')""", (u,))
