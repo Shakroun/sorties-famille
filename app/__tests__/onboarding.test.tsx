@@ -40,3 +40,10 @@ it('already signed in with a commune: shows the outings directly (sign-in only o
   expect(await screen.findByText('Ce week-end près de chez vous')).toBeTruthy();
   expect(screen.queryByText('Se connecter avec Google')).toBeNull();
 });
+
+it('after signing in, always goes to the preferences (prefilled if the account had some)', async () => {
+  await AsyncStorage.setItem('prefs.v1', JSON.stringify({ place: { label: 'Houilles', lat: 48.9, lon: 2.1 } }));
+  await render(<HomeScreen />);
+  await fireEvent.press(await screen.findByText('Se connecter avec Google'));
+  await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/preferences'));
+});

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts } from '../constants/ui';
 import { fr } from '../i18n/fr';
+import { markInstalled } from '../lib/freshInstall';
 import { installState, type InstallState } from '../lib/install';
 
 /** Bandeau en bas d'écran : installer l'application, ou l'ouvrir si elle l'est déjà. Absent dans l'application installée. */
@@ -19,7 +20,7 @@ export function InstallBanner() {
     let installed = false;
     const update = () => setState(installState({ standalone, ios, canPrompt: !!deferred, installed }));
     const onPrompt = (e: any) => { e.preventDefault(); deferred = e; setPrompt(e); update(); };
-    const onInstalled = () => { installed = true; deferred = null; setPrompt(null); update(); };
+    const onInstalled = () => { installed = true; deferred = null; setPrompt(null); markInstalled(); update(); };
     window.addEventListener('beforeinstallprompt', onPrompt);
     window.addEventListener('appinstalled', onInstalled);
     nav.getInstalledRelatedApps?.().then((apps: unknown[]) => { installed = apps.length > 0; update(); }).catch(() => undefined);

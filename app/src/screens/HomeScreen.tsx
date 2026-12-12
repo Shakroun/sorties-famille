@@ -33,10 +33,9 @@ export function HomeScreen() {
 
   const afterSignIn = useCallback(async () => {
     await onSignedIn().catch(() => undefined);
-    const p = await loadPrefs();
     setSession('ok');
-    if (!p.place) router.replace('/preferences');
-    else { setPrefs(p); setRadius(p.radiusKm); }
+    // Après la connexion, on passe toujours par les préférences (pré-remplies si le compte en avait).
+    router.replace('/preferences');
   }, []);
 
   const load = useCallback(async () => {

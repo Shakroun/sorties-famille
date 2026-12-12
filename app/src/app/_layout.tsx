@@ -1,6 +1,8 @@
 import { Baloo2_600SemiBold, Baloo2_700Bold } from '@expo-google-fonts/baloo-2';
 import { NunitoSans_400Regular, NunitoSans_600SemiBold, NunitoSans_700Bold } from '@expo-google-fonts/nunito-sans';
 import { useFonts } from 'expo-font';
+import { useEffect, useState } from 'react';
+import { isStandalone, resetIfFreshInstall } from '../lib/freshInstall';
 import { Link, Stack } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { InstallBanner } from '../components/InstallBanner';
@@ -35,7 +37,9 @@ function HeaderLinks() {
 
 export default function RootLayout() {
   const [loaded] = useFonts({ Baloo2_600SemiBold, Baloo2_700Bold, NunitoSans_400Regular, NunitoSans_600SemiBold, NunitoSans_700Bold });
-  if (!loaded) return <View style={{ flex: 1, backgroundColor: colors.paper }} />;
+  const [ready, setReady] = useState(false);
+  useEffect(() => { resetIfFreshInstall(isStandalone()).finally(() => setReady(true)); }, []);
+  if (!loaded || !ready) return <View style={{ flex: 1, backgroundColor: colors.paper }} />;
   return (
     <View style={{ flex: 1, backgroundColor: colors.paper }}>
     <Stack
