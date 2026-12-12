@@ -5,7 +5,9 @@ import { catStyle, colors, fonts } from '../constants/ui';
 import { fr } from '../i18n/fr';
 import { logActivity, reportEvent, type ReportReason } from '../lib/activity';
 import { fetchEvent, type EventItem } from '../lib/api';
+import { googleCalendarUrl, icsContent } from '../lib/calendar';
 import { fullDay, hourLabel } from '../lib/dates';
+import { isSaved, saveEvent, unsaveEvent } from '../lib/saved';
 
 function Row({ icon, title, detail, onPress }: { icon: string; title: string; detail?: string | null; onPress?: () => void }) {
   const content = (
@@ -22,12 +24,13 @@ function Row({ icon, title, detail, onPress }: { icon: string; title: string; de
 
 export function EventScreen({ id, from }: { id: string; from?: string }) {
   const [event, setEvent] = useState<EventItem | null | undefined>(undefined);
-  const [attended, setAttended] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
     fetchEvent(id).then(setEvent);
+    isSaved(id).then(setSaved).catch(() => undefined);
     if (from === 'weekly') logActivity('weekly_click', id);
   }, [id, from]);
 
@@ -47,6 +50,26 @@ export function EventScreen({ id, from }: { id: string; from?: string }) {
   const hours = sameDay ? `de ${hourLabel(event.starts_at)} à ${hourLabel(event.ends_at)}` : null;
   const street = [event.address, [event.postcode, event.commune].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   const mapQuery = encodeURIComponent(street || event.commune || '');
+
+  const toggleSave = async () => {
+    const next = !saved;
+    setSaved(next);
+    try { if (next) await saveEvent(event); else await unsaveEvent(event.id); } catch { setSaved(!next); }
+  };
+
+  const appUrl = typeof window !== 'undefined' && window.location ? window.location.origin + (process.env.EXPO_PUBLIC_BASE_URL ?? '') : 'https://sortiesenfamille.github.io';
+
+  const addToCalendar = () => {
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+    if (/iphone|ipad|ipod|macintosh/i.test(ua) && typeof document !== 'undefined' && typeof Blob !== 'undefined') {
+      // Agenda Apple : fichier .ics avec rappel 2 heures avant.
+      const url = URL.createObjectURL(new Blob([icsContent(event, appUrl)], { type: 'text/calendar' }));
+      const a = Object.assign(document.createElement('a'), { href: url, download: 'sortie.ics' });
+      document.body.appendChild(a); a.click(); a.remove();
+      return;
+    }
+    Linking.openURL(googleCalendarUrl(event, appUrl));
+  };
 
   const report = async (reason: ReportReason) => {
     try {
@@ -81,8 +104,12 @@ export function EventScreen({ id, from }: { id: string; from?: string }) {
       <Pressable style={styles.primary} onPress={() => { logActivity('source_click', event.id); Linking.openURL(event.source_url); }}>
         <Text style={styles.primaryText}>{fr.event.source}</Text>
       </Pressable>
-      <Pressable style={[styles.secondary, attended && styles.secondaryDone]} disabled={attended} onPress={() => { setAttended(true); logActivity('attended', event.id); }}>
-        <Text style={styles.secondaryText}>{attended ? fr.event.attendedDone : fr.event.attended}</Text>
+      <Pressable style={[styles.secondary, saved && styles.secondaryDone]} onPress={toggleSave}>
+        <Text style={styles.secondaryText}>{saved ? fr.event.saved : fr.event.save}</Text>
+      </Pressable>
+      {saved ? <Text style={styles.hint}>{fr.event.savedHint}</Text> : null}
+      <Pressable style={styles.outline} onPress={addToCalendar}>
+        <Text style={styles.outlineText}>{fr.event.calendar}</Text>
       </Pressable>
 
       <Pressable onPress={() => setReporting(!reporting)} style={{ alignSelf: 'center', padding: 10 }}>
@@ -123,6 +150,9 @@ const styles = StyleSheet.create({
   secondary: { backgroundColor: colors.sun, paddingVertical: 14, borderRadius: 999, alignItems: 'center' },
   secondaryDone: { backgroundColor: '#DDF3EA' },
   secondaryText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
+  hint: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft, textAlign: 'center', marginTop: -6 },
+  outline: { borderWidth: 1.5, borderColor: colors.ink, paddingVertical: 13, borderRadius: 999, alignItems: 'center' },
+  outlineText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
   reportLink: { fontFamily: fonts.body, fontSize: 14, color: colors.inkSoft, textDecorationLine: 'underline' },
   reasons: { gap: 8 },
   reason: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, padding: 12, borderRadius: 14 },

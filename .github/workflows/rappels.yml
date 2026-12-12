@@ -1,0 +1,25 @@
+name: rappels
+on:
+  schedule:
+    - cron: "*/15 * * * *"   # toutes les 15 minutes : rappel ~2 heures avant chaque sortie gardée
+  workflow_dispatch:
+jobs:
+  reminders:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: collector/requirements.txt
+      - run: pip install -r collector/requirements.txt
+      - name: Adresse du site
+        run: |
+          OWNER="${{ github.repository_owner }}"; REPO="${{ github.event.repository.name }}"
+          if [[ "$REPO" == *.github.io ]]; then echo "APP_URL=https://$REPO" >> "$GITHUB_ENV"; else echo "APP_URL=https://${OWNER,,}.github.io/$REPO" >> "$GITHUB_ENV"; fi
+      - run: python -m notifier.reminders
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}

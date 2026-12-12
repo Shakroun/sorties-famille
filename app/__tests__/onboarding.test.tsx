@@ -13,6 +13,7 @@ jest.mock('../src/lib/supabase', () => ({ supabase: { auth: {
 } } }));
 jest.mock('../src/lib/sync', () => ({ onSignedIn: (...a: any[]) => mockOnSignedIn(...a) }));
 jest.mock('../src/lib/api', () => ({ fetchEvents: async () => [] }));
+jest.mock('../src/components/FeedbackCard', () => ({ FeedbackCard: () => null }));
 jest.mock('../src/lib/activity', () => ({ logActivity: jest.fn() }));
 jest.mock('expo-router', () => ({ Link: ({ children }: any) => children, router: { replace: (...a: any[]) => mockReplace(...a), push: jest.fn() }, Stack: { Screen: () => null } }));
 jest.mock('../src/components/GoogleButton', () => ({

@@ -1,0 +1,57 @@
+import { answerFeedback, isSaved, listSaved, pendingFeedback, saveEvent, unsaveEvent } from '../src/lib/saved';
+import { makeEvent } from '../test-utils/makeEvent';
+
+const rows: any[] = [];
+const mockLog = jest.fn();
+jest.mock('../src/lib/activity', () => ({ logActivity: (...a: any[]) => mockLog(...a) }));
+jest.mock('../src/lib/supabase', () => {
+  const q = (filterFn: (r: any) => boolean = () => true) => {
+    const filters: ((r: any) => boolean)[] = [filterFn];
+    const api: any = {
+      eq: (c: string, v: any) => { filters.push((r) => r[c] === v); return api; },
+      is: (c: string, v: any) => { filters.push((r) => r[c] === v || (v === null && r[c] == null)); return api; },
+      lt: (c: string, v: any) => { filters.push((r) => r[c] < v); return api; },
+      order: () => api,
+      then: (res: any) => res({ data: rows.filter((r) => filters.every((f) => f(r))), error: null }),
+    };
+    return api;
+  };
+  return {
+    supabase: {
+      auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }) },
+      from: () => ({
+        upsert: async (r: any) => { rows.push({ id: rows.length + 1, attended: null, ...r }); return { error: null }; },
+        delete: () => ({ eq: (_c: string, uid: string) => ({ eq: async (_c2: string, eid: string) => { const i = rows.findIndex((r) => r.user_id === uid && r.event_id === eid); if (i >= 0) rows.splice(i, 1); return { error: null }; } }) }),
+        select: () => q(),
+        update: (v: any) => ({ eq: async (_c: string, id: number) => { Object.assign(rows.find((r) => r.id === id), v); return { error: null }; } }),
+      }),
+    },
+  };
+});
+
+beforeEach(() => { rows.length = 0; mockLog.mockClear(); });
+
+it('saving an outing copies what the reminder and the calendar need', async () => {
+  await saveEvent(makeEvent({ id: 'oa:1', title: 'Atelier' }));
+  expect(rows[0]).toMatchObject({ user_id: 'u1', event_id: 'oa:1', title: 'Atelier', commune: 'Houilles', source_url: 'https://ex.org/e' });
+  expect(await isSaved('oa:1')).toBe(true);
+  await unsaveEvent('oa:1');
+  expect(await isSaved('oa:1')).toBe(false);
+});
+
+it('pendingFeedback lists finished saved outings not yet answered', async () => {
+  await saveEvent(makeEvent({ id: 'past', ends_at: '2026-12-05T11:00:00Z' }));
+  await saveEvent(makeEvent({ id: 'future', ends_at: '2026-12-20T11:00:00Z' }));
+  const p = await pendingFeedback(new Date('2026-12-12T10:00:00Z'));
+  expect(p.map((r) => r.event_id)).toEqual(['past']);
+  await answerFeedback(p[0].id, true, 'bien');
+  expect(rows.find((r) => r.event_id === 'past')).toMatchObject({ attended: true, rating: 'bien' });
+  expect(mockLog).toHaveBeenCalledWith('attended', 'past');
+  expect(await pendingFeedback(new Date('2026-12-12T10:00:00Z'))).toEqual([]);
+});
+
+it('listSaved returns all saved outings', async () => {
+  await saveEvent(makeEvent({ id: 'a' }));
+  await saveEvent(makeEvent({ id: 'b' }));
+  expect((await listSaved()).map((r) => r.event_id)).toEqual(['a', 'b']);
+});

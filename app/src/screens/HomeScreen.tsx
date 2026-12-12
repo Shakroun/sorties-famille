@@ -2,6 +2,7 @@ import { Link, router, Stack } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
 import { EventCard } from '../components/EventCard';
+import { FeedbackCard } from '../components/FeedbackCard';
 import { GoogleButton } from '../components/GoogleButton';
 import { LogoMark } from '../components/Logo';
 import { catStyle, colors, fonts } from '../constants/ui';
@@ -99,6 +100,7 @@ export function HomeScreen() {
 
   const header = (
     <View>
+      <FeedbackCard />
       <Text style={styles.title}>{fr.home.title}</Text>
       {prefs?.place ? <Text style={styles.sub}>{fr.home.around(prefs.place.label, radius ?? prefs.radiusKm)}</Text> : null}
       <View style={styles.segment}>

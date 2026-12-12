@@ -25,6 +25,9 @@ function HeaderLinks() {
   const btn = { width: 40, height: 40, borderRadius: 20, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.line, alignItems: 'center' as const, justifyContent: 'center' as const };
   return (
     <View style={{ flexDirection: 'row', gap: 8, marginRight: 4 }}>
+      <Link href="/mes-sorties" asChild>
+        <Pressable style={btn} accessibilityLabel={fr.mine.title}><Text style={{ fontSize: 18 }}>⭐</Text></Pressable>
+      </Link>
       <Link href="/preferences" asChild>
         <Pressable style={btn} accessibilityLabel={fr.prefs.title}><Text style={{ fontSize: 18 }}>⚙️</Text></Pressable>
       </Link>
