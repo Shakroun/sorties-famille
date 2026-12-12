@@ -26,3 +26,17 @@ it('treats an adult max age (99) as no maximum', async () => {
   await render(<EventCard event={makeEvent({ age_min: 8, age_max: 99 })} />);
   expect(screen.getByText('Dès 8 ans')).toBeTruthy();
 });
+
+it('shows when booking is required', async () => {
+  await render(<EventCard event={makeEvent({ booking_required: true })} />);
+  expect(screen.getByText('📝 Sur réservation')).toBeTruthy();
+});
+
+it('shows how many families liked this outing, and nothing when none did', async () => {
+  await render(<EventCard event={makeEvent({ likes: 9 })} />);
+  expect(screen.getByText('😊 9 familles ont aimé')).toBeTruthy();
+  await render(<EventCard event={makeEvent({ likes: 1 })} />);
+  expect(screen.getByText('😊 1 famille a aimé')).toBeTruthy();
+  await render(<EventCard event={makeEvent({ likes: 0 })} />);
+  expect(screen.queryByText(/ont aimé|a aimé/)).toBeNull();
+});

@@ -10,6 +10,7 @@ export type EventItem = {
   price_min: number | null; is_free: boolean | null; age_min: number | null; age_max: number | null;
   category: string; organizer: string | null; is_municipal: boolean;
   source_url: string; image_url: string | null;
+  booking_required?: boolean; booking_url?: string | null; likes?: number;
   event_lat: number; event_lon: number; distance_km: number;
 };
 
@@ -24,11 +25,22 @@ export async function fetchEvents(p: Prefs, win: Window, radiusKm = p.radiusKm):
   return ((data ?? []) as EventItem[]).filter((e) => matchesDays(e, p.days));
 }
 
+/** Nombre de familles qui ont aimé chaque sortie (0 si l'information n'est pas encore disponible). */
+export async function fetchLikes(ids: string[]): Promise<Record<string, number>> {
+  if (!ids.length) return {};
+  try {
+    const { data, error } = await supabase.rpc('event_likes', { ids: ids.slice(0, 200) });
+    if (error) return {};
+    return Object.fromEntries(((data ?? []) as { id: string; likes: number }[]).map((r) => [r.id, r.likes]));
+  } catch {
+    return {};
+  }
+}
+
 export async function fetchEvent(id: string): Promise<EventItem | null> {
-  const { data } = await supabase
-    .from('events')
-    .select('id,source,title,summary,starts_at,ends_at,address,commune,postcode,price_min,is_free,age_min,age_max,category,organizer,is_municipal,source_url,image_url')
-    .eq('id', id)
-    .maybeSingle();
-  return (data as EventItem) ?? null;
+  // « * » : les nouvelles colonnes (réservation…) arrivent dès qu'elles existent dans la base.
+  const { data } = await supabase.from('events').select('*').eq('id', id).maybeSingle();
+  if (!data) return null;
+  const likes = await fetchLikes([id]);
+  return { ...(data as EventItem), likes: likes[id] ?? 0 };
 }

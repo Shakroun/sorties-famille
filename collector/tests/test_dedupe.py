@@ -40,3 +40,10 @@ def test_two_sessions_same_day_are_kept_apart():
     morning = ev("1", "openagenda", "Conte", start=datetime(2026, 12, 6, 9, tzinfo=timezone.utc))
     afternoon = ev("2", "openagenda", "Conte", start=datetime(2026, 12, 6, 14, tzinfo=timezone.utc))
     assert len(merge([morning, afternoon])) == 2
+
+
+def test_booking_required_kept_when_any_source_says_so():
+    a = ev("a", "openagenda", "Atelier conte")
+    b = ev("b", "datatourisme", "Atelier conte", booking_required=True)
+    [m] = merge([a, b])
+    assert m.booking_required is True

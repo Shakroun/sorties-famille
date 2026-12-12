@@ -90,3 +90,20 @@ def test_dangerous_source_links_are_dropped():
     out = classify(replace(ev(), source_url="javascript:alert(1)"))
     assert out is not None and out.source_url.startswith("https://")
     assert classify(replace(ev(), source_url="https://ville.fr/a")).source_url == "https://ville.fr/a"
+
+
+def test_booking_required_detected_in_text():
+    from collector.classify import extract_booking
+    for text in ("Gratuit sur inscription", "Réservation obligatoire au 01 02 03 04 05",
+                 "Sur réservation uniquement", "Inscription obligatoire auprès de la médiathèque",
+                 "Places limitées, réservation indispensable", "réservations nécessaires"):
+        assert extract_booking(text) is True, text
+    for text in ("Entrée libre", "Réservation conseillée", "Sans réservation", "Atelier peinture"):
+        assert extract_booking(text) is False, text
+
+
+def test_classify_sets_booking_and_keeps_only_safe_booking_link():
+    e = classify(ev(desc="Sur inscription", booking_url="javascript:alert(1)"))
+    assert e.booking_required is True and e.booking_url is None
+    e = classify(ev(desc="Entrée libre", booking_url="https://billetterie.ville.fr/x"))
+    assert e.booking_required is False and e.booking_url == "https://billetterie.ville.fr/x"

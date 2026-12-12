@@ -65,5 +65,7 @@ def merge(events: list[Event]) -> list[Event]:
                     if getattr(other, n) not in (None, ""):
                         updates[n] = getattr(other, n)
                         break
+        if any(x.booking_required for x in group):
+            updates["booking_required"] = True
         out.append(replace(best, dedupe_key=key, **updates))
     return out

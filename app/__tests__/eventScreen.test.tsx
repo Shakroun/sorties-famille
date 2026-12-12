@@ -4,7 +4,8 @@ import { makeEvent } from '../test-utils/makeEvent';
 
 const mockLog = jest.fn();
 const mockInsert = jest.fn();
-jest.mock('../src/lib/api', () => ({ fetchEvent: async () => require('../test-utils/makeEvent').makeEvent() }));
+let mockOver: any = {};
+jest.mock('../src/lib/api', () => ({ fetchEvent: async () => require('../test-utils/makeEvent').makeEvent(mockOver) }));
 jest.mock('../src/lib/supabase', () => ({
   supabase: { from: () => ({ insert: (...a: any[]) => mockInsert(...a) }), auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }) } },
 }));
@@ -24,7 +25,7 @@ jest.mock('../src/lib/activity', () => {
   return { ...real, logActivity: (...a: any[]) => mockLog(...a) };
 });
 
-beforeEach(() => { mockLog.mockReset(); mockInsert.mockReset(); });
+beforeEach(() => { mockLog.mockReset(); mockInsert.mockReset(); mockOver = {}; });
 
 it('opening event with from=weekly logs weekly_click', async () => {
   await render(<EventScreen id="oa:1" from="weekly" />);
@@ -90,4 +91,27 @@ it('a dangerous link from a source (javascript:) is never opened', async () => {
   expect(screen.queryByText("Voir sur le site de l'organisateur")).toBeNull();
   expect(spy).not.toHaveBeenCalledWith('javascript:alert(1)');
   api.fetchEvent = original;
+});
+
+it('booking required: clearly said, with a button to book online', async () => {
+  const { Linking } = require('react-native');
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  mockOver = { booking_required: true, booking_url: 'https://billetterie.ville.fr/atelier' };
+  await render(<EventScreen id="oa:1" />);
+  expect(await screen.findByText('Réservation obligatoire')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Réserver en ligne'));
+  expect(open).toHaveBeenCalledWith('https://billetterie.ville.fr/atelier');
+});
+
+it('a dangerous booking link is never offered', async () => {
+  mockOver = { booking_required: true, booking_url: 'javascript:alert(1)' };
+  await render(<EventScreen id="oa:1" />);
+  expect(await screen.findByText('Réservation obligatoire')).toBeTruthy();
+  expect(screen.queryByText('Réserver en ligne')).toBeNull();
+});
+
+it('shows how many families liked it', async () => {
+  mockOver = { likes: 4 };
+  await render(<EventScreen id="oa:1" />);
+  expect(await screen.findByText('😊 4 familles ont aimé')).toBeTruthy();
 });

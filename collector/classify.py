@@ -66,6 +66,18 @@ def extract_price(text: str) -> tuple[float | None, bool | None]:
     return None, None
 
 
+BOOKING_PATTERN = re.compile(
+    r"(?<!\w)(?:sur (?:reservation|inscription)"
+    r"|(?:reservations?|inscriptions?) (?:est |sont )?(?:obligatoires?|indispensables?|necessaires?|requises?)"
+    r"|places limitees)(?!\w)"
+)
+
+
+def extract_booking(text: str) -> bool:
+    """Vrai si le texte dit qu'il faut réserver ou s'inscrire (pas seulement « conseillé »)."""
+    return BOOKING_PATTERN.search(norm(text)) is not None
+
+
 def is_permanent(e: Event) -> bool:
     if e.ends_at - e.starts_at >= timedelta(days=90):
         return True
@@ -132,4 +144,6 @@ def classify(e: Event, agenda_title: str = "") -> Event | None:
         summary=_summary(e.summary or e.description_raw or e.title),
         image_url=_safe_url(e.image_url) if e.image_license_open else None,
         source_url=_safe_url(e.source_url) or "https://openagenda.com/",
+        booking_required=e.booking_required or extract_booking(f"{e.title} {e.description_raw}"),
+        booking_url=_safe_url(e.booking_url),
     )

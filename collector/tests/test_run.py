@@ -99,3 +99,35 @@ def test_rejected_events_are_never_geocoded():
         run(CFG, client, requests.Session())
         geocoded = [r.qs.get("q", [""])[0] for r in m.request_history if "api-adresse" in r.url]
     assert not any("nulleville" in q for q in geocoded)
+
+
+def test_rows_carry_booking_columns():
+    from collector.store import to_row
+    from collector.tests.test_classify import ev
+    row = to_row(ev(booking_required=True, booking_url="https://x.fr"))
+    assert row["booking_required"] is True and row["booking_url"] == "https://x.fr"
+
+
+def test_upsert_still_works_before_the_database_knows_booking_columns():
+    from collector.store import upsert_events
+    from collector.tests.test_classify import ev
+
+    class OldDbTable:
+        def __init__(self):
+            self.rows = []
+        def upsert(self, rows, on_conflict="id"):
+            self.pending = rows
+            return self
+        def execute(self):
+            if any("booking_required" in r for r in self.pending):
+                raise Exception("{'code': 'PGRST204', 'message': \"Could not find the 'booking_required' column of 'events'\"}")
+            self.rows += self.pending
+
+    class OldDb:
+        t = OldDbTable()
+        def table(self, name):
+            return self.t
+
+    db = OldDb()
+    assert upsert_events(db, [ev()]) == 1
+    assert len(db.t.rows) == 1 and "booking_required" not in db.t.rows[0]

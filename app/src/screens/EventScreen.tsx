@@ -48,6 +48,7 @@ export function EventScreen({ id, from }: { id: string; from?: string }) {
 
   const cat = catStyle(event.category);
   const sourceUrl = safeUrl(event.source_url);
+  const bookingUrl = safeUrl(event.booking_url ?? null);
   const sameDay = fullDay(event.starts_at) === fullDay(event.ends_at);
   const when = sameDay ? fullDay(event.starts_at) : `${fullDay(event.starts_at)} au ${fullDay(event.ends_at).toLowerCase()}`;
   const hours = sameDay ? `de ${hourLabel(event.starts_at)} à ${hourLabel(event.ends_at)}` : null;
@@ -112,7 +113,18 @@ export function EventScreen({ id, from }: { id: string; from?: string }) {
         {street ? <Row icon="📍" title={event.organizer || event.commune || ''} detail={`${street} · ${fr.event.map}`} onPress={() => Linking.openURL(`https://www.openstreetmap.org/search?query=${mapQuery}`)} /> : null}
         <Row icon="💶" title={priceLabel(event)} />
         <Row icon="🧒" title={ageLabel(event)} />
+        {event.booking_required || bookingUrl ? (
+          <Row icon="📝" title={event.booking_required ? fr.event.bookingRequired : fr.event.bookingAdvised}
+            detail={event.booking_required ? fr.event.bookingHint : null} />
+        ) : null}
+        {event.likes ? <Row icon="💛" title={fr.card.likes(event.likes)} /> : null}
       </View>
+
+      {bookingUrl ? (
+        <Pressable style={styles.book} onPress={() => Linking.openURL(bookingUrl)} accessibilityRole="link">
+          <Text style={styles.bookText}>{fr.event.bookOnline}</Text>
+        </Pressable>
+      ) : null}
 
       {event.summary ? <Text style={styles.summary}>{event.summary}</Text> : null}
 
@@ -177,6 +189,8 @@ const styles = StyleSheet.create({
   rowLink: { textDecorationLine: 'underline' },
   rowDetail: { fontFamily: fonts.body, fontSize: 14, color: colors.inkSoft, marginTop: 1 },
   summary: { fontFamily: fonts.body, fontSize: 16, lineHeight: 24, color: colors.ink, paddingHorizontal: 4 },
+  book: { backgroundColor: '#FFF1D6', borderWidth: 1.5, borderColor: '#E0A23A', paddingVertical: 13, borderRadius: 999, alignItems: 'center' },
+  bookText: { fontFamily: fonts.bodyBold, fontSize: 16, color: '#8A5300' },
   primary: { backgroundColor: colors.ink, paddingVertical: 15, borderRadius: 999, alignItems: 'center' },
   primaryText: { fontFamily: fonts.bodyBold, fontSize: 16, color: '#FFFFFF' },
   secondary: { backgroundColor: colors.sun, paddingVertical: 14, borderRadius: 999, alignItems: 'center' },

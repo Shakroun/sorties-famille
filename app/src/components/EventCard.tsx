@@ -27,7 +27,7 @@ function timeLabel(e: Pick<EventItem, 'starts_at' | 'ends_at'>): string {
   return `de ${hourLabel(e.starts_at)} à ${hourLabel(e.ends_at)}`;
 }
 
-function Chip({ text, tone = 'plain' }: { text: string; tone?: 'plain' | 'good' | 'mairie' | 'unknown' }) {
+function Chip({ text, tone = 'plain' }: { text: string; tone?: 'plain' | 'good' | 'mairie' | 'unknown' | 'warn' | 'love' }) {
   return <Text style={[styles.chip, styles[`chip_${tone}`]]}>{text}</Text>;
 }
 
@@ -63,6 +63,8 @@ export function EventCard({ event }: { event: EventItem }) {
             {event.is_municipal ? <Chip text={fr.card.municipal} tone="mairie" /> : null}
             <Chip text={price} tone={event.is_free ? 'good' : event.price_min == null ? 'unknown' : 'plain'} />
             <Chip text={age} tone={age === fr.card.ageUnknown ? 'unknown' : 'plain'} />
+            {event.booking_required ? <Chip text={fr.card.booking} tone="warn" /> : null}
+            {event.likes ? <Chip text={fr.card.likes(event.likes)} tone="love" /> : null}
           </View>
         </View>
       </Pressable>
@@ -95,5 +97,7 @@ const styles = StyleSheet.create({
   chip_plain: { backgroundColor: '#EEF2FC', color: colors.ink },
   chip_good: { backgroundColor: '#DDF3EA', color: '#1D7A57' },
   chip_mairie: { backgroundColor: colors.ink, color: '#FFFFFF' },
+  chip_warn: { backgroundColor: '#FFF1D6', color: '#8A5300' },
+  chip_love: { backgroundColor: '#FDE7EF', color: '#9C2C55' },
   chip_unknown: { backgroundColor: 'transparent', color: colors.inkSoft, borderWidth: 1, borderColor: colors.line },
 });

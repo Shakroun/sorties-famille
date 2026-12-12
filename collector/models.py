@@ -34,3 +34,5 @@ class Event:
     image_url: str | None = None
     image_license_open: bool = False
     dedupe_key: str = ""
+    booking_required: bool = False
+    booking_url: str | None = None

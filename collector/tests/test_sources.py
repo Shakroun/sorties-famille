@@ -136,3 +136,11 @@ def test_datatourisme_falls_back_to_comma_when_sniffer_fails():
         m.get("https://ex.org/big.csv", text=header + row)
         events = fetch_datatourisme("https://ex.org/big.csv", requests.Session(), now=NOW)
     assert [e.title for e in events] == ["Atelier"]
+
+
+def test_openagenda_first_web_registration_link_is_the_booking_link():
+    with rm.Mocker() as m:
+        _oa(m)
+        events, _ = fetch_openagenda("555", "KEY", requests.Session(), now=NOW)
+    e = next(e for e in events if e.title == "Atelier peinture")
+    assert e.booking_url == "https://billetterie.houilles.fr/atelier"

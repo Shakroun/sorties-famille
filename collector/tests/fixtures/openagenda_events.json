@@ -1,38 +1,106 @@
 {
-  "total": 3,
-  "events": [
+ "total": 3,
+ "events": [
+  {
+   "uid": 101,
+   "title": {
+    "fr": "Atelier peinture"
+   },
+   "description": {
+    "fr": "Viens peindre avec nous, dès 8 ans"
+   },
+   "longDescription": {
+    "fr": "Un atelier créatif pour les enfants."
+   },
+   "conditions": {
+    "fr": "Gratuit sur inscription"
+   },
+   "age": {
+    "min": 3,
+    "max": 6
+   },
+   "status": 1,
+   "attendanceMode": 1,
+   "timings": [
     {
-      "uid": 101,
-      "title": {"fr": "Atelier peinture"},
-      "description": {"fr": "Viens peindre avec nous, dès 8 ans"},
-      "longDescription": {"fr": "Un atelier créatif pour les enfants."},
-      "conditions": {"fr": "Gratuit sur inscription"},
-      "age": {"min": 3, "max": 6},
-      "status": 1,
-      "attendanceMode": 1,
-      "timings": [
-        {"begin": "2026-12-06T10:00:00+0100", "end": "2026-12-06T12:00:00+0100"},
-        {"begin": "2026-12-13T10:00:00+0100", "end": "2026-12-13T12:00:00+0100"}
-      ],
-      "location": {"name": "Médiathèque", "address": "1 rue de Paris", "city": "Houilles", "postalCode": "78800", "latitude": 48.926, "longitude": 2.188},
-      "image": {"base": "https://cdn.openagenda.com/main/", "filename": "img.jpg"}
+     "begin": "2026-12-06T10:00:00+0100",
+     "end": "2026-12-06T12:00:00+0100"
     },
     {
-      "uid": 102,
-      "title": {"fr": "Spectacle annulé"},
-      "description": {"fr": "Pour enfants"},
-      "status": 6,
-      "timings": [{"begin": "2026-12-06T15:00:00+0100", "end": "2026-12-06T16:00:00+0100"}],
-      "location": {"name": "Salle", "city": "Houilles", "latitude": 48.92, "longitude": 2.18}
-    },
-    {
-      "uid": 103,
-      "title": {"fr": "Conte de Noël"},
-      "description": {"fr": "Lecture pour les familles"},
-      "status": 1,
-      "timings": [{"begin": "2026-12-20T15:00:00+0100", "end": "2026-12-20T16:00:00+0100"}],
-      "location": {"name": "Bibliothèque", "city": "Sartrouville", "postalCode": "78500"}
+     "begin": "2026-12-13T10:00:00+0100",
+     "end": "2026-12-13T12:00:00+0100"
     }
-  ],
-  "after": null
+   ],
+   "location": {
+    "name": "Médiathèque",
+    "address": "1 rue de Paris",
+    "city": "Houilles",
+    "postalCode": "78800",
+    "latitude": 48.926,
+    "longitude": 2.188
+   },
+   "image": {
+    "base": "https://cdn.openagenda.com/main/",
+    "filename": "img.jpg"
+   },
+   "registration": [
+    {
+     "type": "phone",
+     "value": "01 02 03 04 05"
+    },
+    {
+     "type": "link",
+     "value": "https://billetterie.houilles.fr/atelier"
+    },
+    {
+     "type": "link",
+     "value": "javascript:alert(1)"
+    }
+   ]
+  },
+  {
+   "uid": 102,
+   "title": {
+    "fr": "Spectacle annulé"
+   },
+   "description": {
+    "fr": "Pour enfants"
+   },
+   "status": 6,
+   "timings": [
+    {
+     "begin": "2026-12-06T15:00:00+0100",
+     "end": "2026-12-06T16:00:00+0100"
+    }
+   ],
+   "location": {
+    "name": "Salle",
+    "city": "Houilles",
+    "latitude": 48.92,
+    "longitude": 2.18
+   }
+  },
+  {
+   "uid": 103,
+   "title": {
+    "fr": "Conte de Noël"
+   },
+   "description": {
+    "fr": "Lecture pour les familles"
+   },
+   "status": 1,
+   "timings": [
+    {
+     "begin": "2026-12-20T15:00:00+0100",
+     "end": "2026-12-20T16:00:00+0100"
+    }
+   ],
+   "location": {
+    "name": "Bibliothèque",
+    "city": "Sartrouville",
+    "postalCode": "78500"
+   }
+  }
+ ],
+ "after": null
 }

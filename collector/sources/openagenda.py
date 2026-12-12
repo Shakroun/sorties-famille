@@ -39,6 +39,9 @@ def _to_events(raw: dict, agenda_uid: str, now: datetime) -> list[Event]:
     img = raw.get("image") or {}
     desc = " ".join(p for p in (_fr(raw.get("description")), _fr(raw.get("longDescription")),
                                 _fr(raw.get("conditions"))) if p)
+    booking = next((str(r.get("value")) for r in (raw.get("registration") or [])
+                    if isinstance(r, dict) and r.get("type") == "link"
+                    and str(r.get("value", "")).lower().startswith(("https://", "http://"))), None)
     url = raw.get("canonicalUrl") or f"https://openagenda.com/agendas/{agenda_uid}/events/{raw.get('slug') or raw['uid']}"
     out = []
     for t in timings:
@@ -57,6 +60,7 @@ def _to_events(raw: dict, agenda_uid: str, now: datetime) -> list[Event]:
             organizer=loc.get("name"),
             image_url=(img.get("base", "") + img["filename"]) if img.get("filename") else None,
             image_license_open=False,
+            booking_url=booking,
         ))
     return out
 

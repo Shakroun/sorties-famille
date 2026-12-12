@@ -3,12 +3,17 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+import logging
+
 from collector.models import Event
+
+log = logging.getLogger(__name__)
 
 # Colonnes envoyées : jamais `hidden` ni `report_count` (gérés par les signalements).
 COLUMNS = ("id", "source", "source_id", "title", "summary", "address", "commune", "postcode",
            "price_min", "is_free", "age_min", "age_max", "category", "organizer", "is_municipal",
-           "source_url", "image_url", "dedupe_key")
+           "source_url", "image_url", "dedupe_key", "booking_required", "booking_url")
+NEW_COLUMNS = ("booking_required", "booking_url")  # migration 0009 : tant qu'elle n'est pas passée, on s'en passe
 BATCH = 500
 
 
@@ -40,5 +45,13 @@ def upsert_events(client, events: list[Event], seen_at: datetime | None = None) 
     seen_at = seen_at or datetime.now(timezone.utc)
     rows = [to_row(e, seen_at) for e in events]
     for i in range(0, len(rows), BATCH):
-        client.table("events").upsert(rows[i:i + BATCH], on_conflict="id").execute()
+        batch = rows[i:i + BATCH]
+        try:
+            client.table("events").upsert(batch, on_conflict="id").execute()
+        except Exception as exc:
+            if not any(c in str(exc) for c in NEW_COLUMNS):
+                raise
+            log.warning("colonnes de réservation absentes de la base (migration 0009 à passer) : envoi sans elles")
+            batch = [{k: v for k, v in r.items() if k not in NEW_COLUMNS} for r in batch]
+            client.table("events").upsert(batch, on_conflict="id").execute()
     return len(rows)
