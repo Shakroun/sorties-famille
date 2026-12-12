@@ -7,9 +7,9 @@ describe('weekendWindow', () => {
     expect(w.to.toISOString()).toBe('2026-12-06T22:59:59.000Z');
   });
 
-  it('on Sunday afternoon gives the current weekend', () => {
+  it('on Sunday afternoon stays on the current weekend (ends Sunday night)', () => {
     const w = weekendWindow(new Date('2026-12-06T14:00:00Z'));
-    expect(w.from.toISOString()).toBe('2026-12-04T23:00:00.000Z');
+    expect(w.to.toISOString()).toBe('2026-12-06T22:59:59.000Z');
   });
 
   it('includes an event on Sunday 23:30 Paris (Monday in UTC)', () => {
@@ -44,5 +44,14 @@ describe('fullDay / stubParts', () => {
     const { fullDay, stubParts } = require('../src/lib/dates');
     expect(fullDay('2026-12-06T22:30:00Z')).toBe('Dimanche 6 décembre');
     expect(stubParts('2026-12-05T09:00:00Z')).toEqual({ weekday: 'sam.', day: '5', month: 'déc.' });
+  });
+});
+
+describe('weekendWindow on Sunday afternoon', () => {
+  it("starts now, so Saturday's finished outings are not shown", () => {
+    const now = new Date('2026-12-06T14:00:00Z');
+    const w = weekendWindow(now);
+    expect(w.from.toISOString()).toBe(now.toISOString());
+    expect(w.to.toISOString()).toBe('2026-12-06T22:59:59.000Z');
   });
 });

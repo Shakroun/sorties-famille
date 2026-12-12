@@ -62,6 +62,11 @@ def run(cfg: dict, client, session) -> dict:
     return stats
 
 
+def exit_code(stats: dict) -> int:
+    """Échec si rien n'a été enregistré : GitHub affiche alors une croix rouge et prévient le porteur."""
+    return 0 if stats.get("stored", 0) > 0 else 1
+
+
 def main():
     logging.basicConfig(level=logging.INFO)
     from supabase import create_client
@@ -74,6 +79,7 @@ def main():
     }
     stats = run(cfg, client, requests.Session())
     print(json.dumps(stats))
+    raise SystemExit(exit_code(stats))
 
 
 if __name__ == "__main__":

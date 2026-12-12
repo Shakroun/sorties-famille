@@ -21,8 +21,10 @@ export function weekendWindow(now: Date): Window {
   const noonToday = fromZonedTime(`${parisDay(now)}T12:00:00`, TZ);
   const saturday = parisDay(addDays(noonToday, offset));
   const sunday = parisDay(addDays(noonToday, offset + 1));
+  const satStart = fromZonedTime(`${saturday}T00:00:00`, TZ);
   return {
-    from: fromZonedTime(`${saturday}T00:00:00`, TZ),
+    // Le dimanche après-midi, on ne montre plus ce qui est déjà terminé.
+    from: now > satStart ? now : satStart,
     to: fromZonedTime(`${sunday}T23:59:59`, TZ),
   };
 }

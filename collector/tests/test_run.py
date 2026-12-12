@@ -79,3 +79,10 @@ def test_failed_source_keeps_its_rows():
         _mock(m, oa_fail=True)
         run(CFG, client, requests.Session())
     assert before <= set(client.store["events"])
+
+
+def test_exit_code_signals_a_failed_collection():
+    from collector.run import exit_code
+    assert exit_code({"fetched": 0, "kept": 0, "stored": 0, "errors": 3}) == 1
+    assert exit_code({"fetched": 10, "kept": 5, "stored": 5, "errors": 1}) == 0
+    assert exit_code({"fetched": 0, "kept": 0, "stored": 0, "errors": 0}) == 1

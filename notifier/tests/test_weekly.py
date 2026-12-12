@@ -93,3 +93,9 @@ def test_ages_passed_from_birth_years():
     s, out = FakeStore([R()]), Senders()
     run_weekly(s, out, CFG, NOW)
     assert s.calls[0][2] == [7]
+
+
+def test_weekend_window_on_sunday_starts_now():
+    sunday = datetime(2026, 12, 6, 14, tzinfo=timezone.utc)
+    f, t = weekend_window(sunday)
+    assert f == sunday and t.isoformat() == "2026-12-06T22:59:59+00:00"

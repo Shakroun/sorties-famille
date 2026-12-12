@@ -22,7 +22,7 @@ def weekend_window(now: datetime) -> tuple[datetime, datetime]:
     offset = -1 if wd == 7 else 6 - wd
     sat = local.date() + timedelta(days=offset)
     sun = sat + timedelta(days=1)
-    start = datetime.combine(sat, time(0, 0), PARIS).astimezone(timezone.utc)
+    start = max(datetime.combine(sat, time(0, 0), PARIS).astimezone(timezone.utc), now.astimezone(timezone.utc))
     end = datetime.combine(sun, time(23, 59, 59), PARIS).astimezone(timezone.utc)
     return start, end
 
