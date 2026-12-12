@@ -10,6 +10,9 @@ const FONTS = ['Baloo2_700Bold', 'Baloo2_600SemiBold', 'NunitoSans_400Regular', 
 // Polices allégées (latin/français, WOFF2) : affichage immédiat avec une police système, puis remplacement.
 const fontCss = FONTS.map((f) => `@font-face{font-family:'${f}';src:url('${base}/fonts/${f}.woff2') format('woff2');font-display:swap}`).join('');
 const supabase = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
+// Uniquement notre projet Supabase (pas n'importe quel projet *.supabase.co).
+let sbHost = '*.supabase.co';
+try { if (supabase) sbHost = new URL(supabase).host; } catch { /* adresse invalide : on garde le joker */ }
 const perf = `<link rel="preload" href="${base}/fonts/Baloo2_700Bold.woff2" as="font" type="font/woff2" crossorigin/>`
   + `<link rel="preload" href="${base}/fonts/NunitoSans_400Regular.woff2" as="font" type="font/woff2" crossorigin/>`
   + (supabase ? `<link rel="preconnect" href="${supabase}" crossorigin/>` : '')
@@ -26,7 +29,7 @@ function csp(html) {
     `script-src 'self' ${hashes.join(' ')} https://accounts.google.com/gsi/client`,
     "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
     'frame-src https://accounts.google.com/gsi/',
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api-adresse.data.gouv.fr https://accounts.google.com/gsi/",
+    `connect-src 'self' https://${sbHost} wss://${sbHost} https://api-adresse.data.gouv.fr https://accounts.google.com/gsi/`,
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     "worker-src 'self'",

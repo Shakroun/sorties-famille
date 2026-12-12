@@ -41,7 +41,7 @@ class Senders:
         return self.push_result
 
 
-def R(uid="u1", sub={"endpoint": "https://push.example/x"}):
+def R(uid="u1", sub={"endpoint": "https://fcm.googleapis.com/fcm/send/x"}):
     return {"user_id": uid, "commune": "Houilles", "lat": 48.92, "lon": 2.18, "max_price": 15,
             "radius_km": 30, "categories": [], "days": [6, 7], "push_subscription": sub, "birth_years": [2019]}
 
@@ -103,5 +103,24 @@ def test_weekend_window_on_sunday_starts_now():
 
 def test_non_https_push_endpoint_is_never_called():
     s, out = FakeStore([R(sub={"endpoint": "http://10.0.0.1/x"})]), Senders()
+    stats = run_weekly(s, out, CFG, NOW)
+    assert out.pushes == [] and stats["skipped"] == 1
+
+
+def test_one_failing_send_does_not_stop_the_others():
+    class Flaky(Senders):
+        def push(self, sub, payload):
+            if sub["endpoint"].endswith("/slow"):
+                raise TimeoutError("trop lent")
+            return super().push(sub, payload)
+
+    s = FakeStore([R("u1", {"endpoint": "https://fcm.googleapis.com/fcm/send/slow"}), R("u2")])
+    out = Flaky("ok")
+    stats = run_weekly(s, out, CFG, NOW)
+    assert len(out.pushes) == 1 and stats["push"] == 1
+
+
+def test_unknown_push_service_is_never_called():
+    s, out = FakeStore([R(sub={"endpoint": "https://attacker.example/tarpit"})]), Senders()
     stats = run_weekly(s, out, CFG, NOW)
     assert out.pushes == [] and stats["skipped"] == 1

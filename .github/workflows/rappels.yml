@@ -3,9 +3,15 @@ on:
   schedule:
     - cron: "*/15 * * * *"   # toutes les 15 minutes : rappel ~2 heures avant chaque sortie gardée
   workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rappels
+  cancel-in-progress: false
 jobs:
   reminders:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

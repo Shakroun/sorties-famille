@@ -26,3 +26,12 @@ it('iPhone calendar file carries a 2-hour alarm, the address and the links', () 
   expect(ics).toContain('URL:https://sortiesenfamille.github.io/event/oa%3A1');
   expect(ics.split('\r\n').every((l) => l.length <= 75)).toBe(true);
 });
+
+it('calendar file cannot be tampered with through a scraped title', () => {
+  const evil = makeEvent({ ...e, title: 'Atelier\rBEGIN:VALARM\r\nATTACH:http://x;y' });
+  const ics = icsContent(evil, APP);
+  const summary = ics.split('\r\n').find((l) => l.startsWith('SUMMARY:'))!;
+  expect(summary).not.toMatch(/\r/);
+  expect(ics.split('\r\n').filter((l) => l.startsWith('BEGIN:VALARM'))).toHaveLength(1);
+  expect(summary).toContain('x\\;y');
+});

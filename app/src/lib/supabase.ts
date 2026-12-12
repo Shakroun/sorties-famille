@@ -13,7 +13,9 @@ export const supabase = createClient(
       storage: isServer ? undefined : AsyncStorage,
       persistSession: !isServer,
       autoRefreshToken: !isServer,
-      detectSessionInUrl: Platform.OS === 'web' && !isServer,
+      // La connexion Google passe par un jeton direct : on n'accepte jamais une session glissée dans un lien
+      // (sinon quelqu'un pourrait vous connecter à SON compte et récupérer vos préférences).
+      detectSessionInUrl: false,
     },
   },
 );

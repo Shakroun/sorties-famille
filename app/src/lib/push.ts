@@ -38,3 +38,16 @@ export async function subscribePush(): Promise<PushSubscriptionJSON | null> {
     return null;
   }
 }
+
+/** Détache ce téléphone du compte (avant la déconnexion) : la personne suivante ne reçoit pas nos notifications. */
+export async function forgetThisDevice(userId: string): Promise<void> {
+  try {
+    await supabase.from('profiles').update({ push_subscription: null }).eq('user_id', userId);
+  } catch { /* la déconnexion ne doit jamais être bloquée */ }
+  if (!isPushSupported()) return;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = await reg?.pushManager.getSubscription();
+    await sub?.unsubscribe();
+  } catch { /* idem */ }
+}

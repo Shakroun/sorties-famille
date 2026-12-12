@@ -11,6 +11,8 @@ from datetime import datetime, timezone
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
+from notifier.pushsafe import is_allowed_endpoint
+
 PARIS = ZoneInfo("Europe/Paris")
 log = logging.getLogger("reminders")
 LABELS = {"30m": "Dans 30 minutes", "1h": "Dans 1 heure", "2h": "Dans 2 heures", "3h": "Dans 3 heures"}
@@ -27,7 +29,7 @@ def run_reminders(store, senders, cfg: dict, now: datetime) -> dict:
         else:
             title, body = f"⏰ {LABELS.get(code, 'Bientôt')} : {r['title']}", f"Aujourd'hui à {start:%H}h{start:%M}{place}"
         payload = {"title": title, "body": body, "url": f"{cfg['app_url']}/event/{quote(r['event_id'], safe='')}"}
-        if not str((r.get("push_subscription") or {}).get("endpoint", "")).startswith("https://"):
+        if not is_allowed_endpoint((r.get("push_subscription") or {}).get("endpoint")):
             stats["errors"] += 1
             continue
         try:

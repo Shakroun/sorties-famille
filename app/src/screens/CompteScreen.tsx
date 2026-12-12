@@ -5,7 +5,7 @@ import { GoogleButton } from '../components/GoogleButton';
 import { colors, fonts } from '../constants/ui';
 import { fr } from '../i18n/fr';
 import { clearPrefs, loadPrefs } from '../lib/prefs';
-import { isPushSupported, subscribePush } from '../lib/push';
+import { forgetThisDevice, isPushSupported, subscribePush } from '../lib/push';
 import { supabase } from '../lib/supabase';
 import { onSignedIn } from '../lib/sync';
 
@@ -60,6 +60,7 @@ export function CompteScreen() {
 
   // Déconnexion : on efface aussi les préférences du téléphone et on revient à la page de connexion.
   const signOut = async () => {
+    if (user) await forgetThisDevice(user.id);
     await supabase.auth.signOut();
     await clearPrefs();
     setUser(null);
@@ -69,6 +70,7 @@ export function CompteScreen() {
   const deleteAccount = async () => {
     const { error } = await supabase.rpc('delete_my_account');
     if (error) { setMessage(fr.account.deleteError); setConfirmDelete(false); return; }
+    if (user) await forgetThisDevice(user.id);
     await supabase.auth.signOut();
     await clearPrefs();
     setUser(null);

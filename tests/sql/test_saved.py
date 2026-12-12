@@ -13,7 +13,7 @@ def user(db, sub=True):
     u = str(uuid.uuid4())
     db.execute("insert into auth.users (id) values (%s)", (u,))
     db.execute("insert into profiles (user_id, push_subscription) values (%s, %s)",
-               (u, '{"endpoint":"https://push/x"}' if sub else None))
+               (u, '{"endpoint":"https://fcm.googleapis.com/fcm/send/x"}' if sub else None))
     return u
 
 

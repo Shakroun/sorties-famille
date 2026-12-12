@@ -30,7 +30,9 @@ jest.mock('../src/lib/supabase', () => ({
     }),
   },
 }));
-jest.mock('../src/lib/push', () => ({ isPushSupported: () => mockSupported, subscribePush: (...a: any[]) => mockPush(...a) }));
+const mockCalls: string[] = [];
+const mockForget = jest.fn(async (..._a: any[]) => { mockCalls.push('forget'); });
+jest.mock('../src/lib/push', () => ({ isPushSupported: () => mockSupported, subscribePush: (...a: any[]) => mockPush(...a), forgetThisDevice: (...a: any[]) => mockForget(...a) }));
 jest.mock('../src/lib/sync', () => ({ onSignedIn: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('../src/components/GoogleButton', () => ({ GoogleButton: () => { const { Text: T } = require('react-native'); return <T>Bouton Google</T>; } }));
 const mockReplace = jest.fn();
@@ -40,7 +42,9 @@ const signedIn = () => { mockSession = { user: { id: 'u1', email: 'a@b.fr' } }; 
 
 beforeEach(() => {
   mockSession = null; mockProfileSub = null; mockSupported = true;
-  [mockRpc, mockSignOut, mockOtp, mockUpdate, mockPush].forEach((m) => m.mockClear());
+  [mockRpc, mockSignOut, mockOtp, mockUpdate, mockPush, mockForget].forEach((m) => m.mockClear());
+  mockCalls.length = 0;
+  mockSignOut.mockImplementation(async () => { mockCalls.push('signOut'); return {}; });
   AsyncStorage.clear();
 });
 
@@ -125,4 +129,13 @@ it('signing out clears the prefs and goes back to the Google sign-in page', asyn
   await waitFor(() => expect(mockSignOut).toHaveBeenCalled());
   await waitFor(async () => expect(await AsyncStorage.getItem('prefs.v1')).toBeNull());
   expect(mockReplace).toHaveBeenCalledWith('/');
+});
+
+it('signing out first detaches this phone from the account, so the next person never gets our notifications', async () => {
+  signedIn();
+  await render(<CompteScreen />);
+  await fireEvent.press(await screen.findByText('Se déconnecter'));
+  await waitFor(() => expect(mockSignOut).toHaveBeenCalled());
+  expect(mockCalls).toEqual(['forget', 'signOut']);
+  expect(mockForget).toHaveBeenCalledWith('u1');
 });

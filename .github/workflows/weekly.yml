@@ -3,9 +3,15 @@ on:
   schedule:
     - cron: "0 7 * * 4"   # jeudi 07:00 UTC (8 h à Paris en hiver)
   workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: envoi-du-jeudi
+  cancel-in-progress: false
 jobs:
   weekly:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

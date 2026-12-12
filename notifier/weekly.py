@@ -10,6 +10,8 @@ import os
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+from notifier.pushsafe import is_allowed_endpoint
+
 PARIS = ZoneInfo("Europe/Paris")
 MAX_EVENTS = 8
 log = logging.getLogger("notifier")
@@ -37,7 +39,7 @@ def run_weekly(store, senders, cfg: dict, now: datetime) -> dict:
     win = weekend_window(now)
     for r in store.recipients():
         sub = r.get("push_subscription")
-        if not sub or not str(sub.get("endpoint", "")).startswith("https://"):
+        if not sub or not is_allowed_endpoint(sub.get("endpoint")):
             stats["skipped"] += 1
             continue
         try:
@@ -91,11 +93,11 @@ class RealSenders:
         self.cfg = cfg
 
     def push(self, sub, payload) -> str:
-        from pywebpush import WebPushException, webpush
+        from pywebpush import WebPushException
+
+        from notifier import pushsafe
         try:
-            webpush(subscription_info=sub, data=json.dumps(payload),
-                    vapid_private_key=self.cfg["vapid_private_key"],
-                    vapid_claims={"sub": self.cfg["app_url"]})
+            pushsafe.send(sub, payload, self.cfg["vapid_private_key"], self.cfg["app_url"])
             return "ok"
         except WebPushException as exc:
             code = getattr(getattr(exc, "response", None), "status_code", None)

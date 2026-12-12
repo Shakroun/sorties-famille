@@ -31,7 +31,10 @@ export function googleCalendarUrl(e: Ev, appUrl: string): string {
   return `https://calendar.google.com/calendar/render?${p.toString()}`;
 }
 
-const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\;');
+// Retours chariot et caractères de contrôle retirés (un titre récupéré ne peut pas ajouter de lignes au fichier).
+const esc = (s: string) => s
+  .replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '')
+  .replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
 
 /** Découpe les lignes à 75 caractères, comme l'exige le format iCalendar. */
 function fold(line: string): string[] {
