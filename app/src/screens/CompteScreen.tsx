@@ -1,6 +1,7 @@
 import { Link, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { GoogleButton } from '../components/GoogleButton';
 import { colors, fonts } from '../constants/ui';
 import { fr } from '../i18n/fr';
 import { clearPrefs, loadPrefs } from '../lib/prefs';
@@ -8,7 +9,6 @@ import { isPushSupported, subscribePush } from '../lib/push';
 import { supabase } from '../lib/supabase';
 import { onSignedIn } from '../lib/sync';
 
-const BASE = process.env.EXPO_PUBLIC_BASE_URL ?? '';
 type User = { id: string; email?: string };
 type Push = 'loading' | 'off' | 'on' | 'working';
 
@@ -34,17 +34,6 @@ export function CompteScreen() {
     supabase.from('profiles').select('push_subscription').eq('user_id', user.id).maybeSingle()
       .then(({ data }) => setPush((data as any)?.push_subscription ? 'on' : 'off'), () => setPush('off'));
   }, [user]);
-
-  // Connexion avec Google : aucun e-mail n'est envoyé par l'application.
-  const signInWithGoogle = async () => {
-    setMessage(null);
-    const origin = typeof window !== 'undefined' && window.location ? window.location.origin : '';
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: `${origin}${BASE}/compte` },
-    });
-    if (error) setMessage(fr.account.googleError);
-  };
 
   const enablePush = async () => {
     setMessage(null);
@@ -86,10 +75,7 @@ export function CompteScreen() {
         <View style={styles.section}>
           <Text style={styles.h}>{fr.account.signInTitle}</Text>
           <Text style={styles.muted}>{fr.account.signInPitch}</Text>
-          <Pressable style={styles.google} onPress={signInWithGoogle} accessibilityRole="button">
-            <Text style={styles.googleG}>G</Text>
-            <Text style={styles.googleText}>{fr.account.google}</Text>
-          </Pressable>
+          <GoogleButton onSignedIn={() => { supabase.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null)); onSignedIn().catch(() => undefined); }} />
         </View>
       ) : (
         <>

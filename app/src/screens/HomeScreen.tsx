@@ -1,7 +1,8 @@
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
 import { EventCard } from '../components/EventCard';
+import { GoogleButton } from '../components/GoogleButton';
 import { LogoMark } from '../components/Logo';
 import { catStyle, colors, fonts } from '../constants/ui';
 import { fr } from '../i18n/fr';
@@ -9,11 +10,14 @@ import { logActivity } from '../lib/activity';
 import { fetchEvents, type EventItem } from '../lib/api';
 import { dayKey, fullDay, nextDaysWindow, weekendWindow } from '../lib/dates';
 import { loadPrefs, type Prefs } from '../lib/prefs';
+import { supabase } from '../lib/supabase';
+import { onSignedIn } from '../lib/sync';
 
 type Mode = 'weekend' | 'next';
 const FILTERS = ['atelier', 'spectacle', 'fete', 'nature', 'culture', 'sport'];
 
 export function HomeScreen() {
+  const [session, setSession] = useState<'unknown' | 'none' | 'ok'>('unknown');
   const [prefs, setPrefs] = useState<Prefs | null>(null);
   const [mode, setMode] = useState<Mode>('weekend');
   const [radius, setRadius] = useState<number | null>(null);
@@ -22,8 +26,17 @@ export function HomeScreen() {
   const [error, setError] = useState(false);
 
   useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSession(data.session ? 'ok' : 'none'), () => setSession('none'));
     loadPrefs().then((p) => { setPrefs(p); setRadius(p.radiusKm); });
     logActivity('visit');
+  }, []);
+
+  const afterSignIn = useCallback(async () => {
+    await onSignedIn().catch(() => undefined);
+    const p = await loadPrefs();
+    setSession('ok');
+    if (!p.place) router.replace('/preferences');
+    else { setPrefs(p); setRadius(p.radiusKm); }
   }, []);
 
   const load = useCallback(async () => {
@@ -48,6 +61,20 @@ export function HomeScreen() {
     }
     return [...byDay.values()].map((data) => ({ title: fullDay(data[0].starts_at), data }));
   }, [visible]);
+
+  if (session === 'unknown') return <View style={styles.welcome}><ActivityIndicator color={colors.ink} /></View>;
+
+  if (session === 'none') {
+    return (
+      <View style={styles.welcome}>
+        <LogoMark size={110} />
+        <Text style={styles.welcomeTitle}>{fr.home.welcomeTitle}</Text>
+        <Text style={styles.welcomeText}>{fr.home.welcomeText}</Text>
+        <Text style={styles.welcomeText}>{fr.home.welcomeSignIn}</Text>
+        <GoogleButton onSignedIn={afterSignIn} />
+      </View>
+    );
+  }
 
   if (prefs && !prefs.place) {
     return (

@@ -9,6 +9,9 @@ jest.mock('../src/lib/prefs', () => {
   return { ...real, loadPrefs: async () => ({ ...real.DEFAULT_PREFS, place: { label: 'Houilles', lat: 48.9, lon: 2.1 } }) };
 });
 jest.mock('../src/lib/activity', () => ({ logActivity: jest.fn() }));
+jest.mock('../src/lib/supabase', () => ({ supabase: { auth: { getSession: async () => ({ data: { session: { user: { id: 'u1' } } } }) } } }));
+jest.mock('../src/lib/sync', () => ({ onSignedIn: jest.fn() }));
+jest.mock('../src/components/GoogleButton', () => ({ GoogleButton: () => null }));
 jest.mock('expo-router', () => ({ Link: ({ children }: any) => children, router: { push: jest.fn() } }));
 
 it('empty list shows widen button and refetches with radius+20', async () => {

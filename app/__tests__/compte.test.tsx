@@ -32,6 +32,7 @@ jest.mock('../src/lib/supabase', () => ({
 }));
 jest.mock('../src/lib/push', () => ({ isPushSupported: () => mockSupported, subscribePush: (...a: any[]) => mockPush(...a) }));
 jest.mock('../src/lib/sync', () => ({ onSignedIn: jest.fn().mockResolvedValue(undefined) }));
+jest.mock('../src/components/GoogleButton', () => ({ GoogleButton: () => { const { Text: T } = require('react-native'); return <T>Bouton Google</T>; } }));
 jest.mock('expo-router', () => ({ Link: ({ children }: any) => children, router: { replace: jest.fn() } }));
 
 const signedIn = () => { mockSession = { user: { id: 'u1', email: 'a@b.fr' } }; };
@@ -42,20 +43,11 @@ beforeEach(() => {
   AsyncStorage.clear();
 });
 
-it('signed out: offers Google sign-in only, no e-mail field and no e-mail sent', async () => {
+it('signed out: shows the in-app Google button and no e-mail field', async () => {
   await render(<CompteScreen />);
+  expect(await screen.findByText('Bouton Google')).toBeTruthy();
   expect(screen.queryByPlaceholderText('Votre e-mail')).toBeNull();
-  await fireEvent.press(await screen.findByText('Se connecter avec Google'));
-  await waitFor(() => expect(mockOAuth).toHaveBeenCalledWith(expect.objectContaining({ provider: 'google' })));
-  expect(mockOAuth.mock.calls[0][0].options.redirectTo).toMatch(/\/compte$/);
   expect(mockOtp).not.toHaveBeenCalled();
-});
-
-it('Google sign-in error is shown', async () => {
-  mockOAuth.mockResolvedValueOnce({ data: {}, error: { message: 'popup closed' } });
-  await render(<CompteScreen />);
-  await fireEvent.press(await screen.findByText('Se connecter avec Google'));
-  expect(await screen.findByText(/La connexion avec Google n'a pas abouti/)).toBeTruthy();
 });
 
 it('signed in: enabling notifications subscribes this phone — the weekly selection is never e-mailed', async () => {
