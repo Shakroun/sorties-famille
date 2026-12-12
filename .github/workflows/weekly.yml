@@ -12,9 +12,12 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r collector/requirements.txt
+      - name: Adresse du site
+        run: |
+          OWNER="${{ github.repository_owner }}"; REPO="${{ github.event.repository.name }}"
+          if [[ "$REPO" == *.github.io ]]; then echo "APP_URL=https://$REPO" >> "$GITHUB_ENV"; else echo "APP_URL=https://${OWNER,,}.github.io/$REPO" >> "$GITHUB_ENV"; fi
       - run: python -m notifier.weekly
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
-          APP_URL: https://shakroun.github.io/sorties-famille

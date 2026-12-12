@@ -21,9 +21,12 @@ jobs:
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
       EXPO_PUBLIC_VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
       EXPO_PUBLIC_CONTACT_EMAIL: ${{ secrets.CONTACT_EMAIL }}
-      EXPO_PUBLIC_BASE_URL: /sorties-famille
     steps:
       - uses: actions/checkout@v4
+      - name: Adresse du site (racine pour <nom>.github.io, sinon /<dépôt>)
+        run: |
+          REPO="${{ github.event.repository.name }}"
+          if [[ "$REPO" == *.github.io ]]; then echo "EXPO_PUBLIC_BASE_URL=" >> "$GITHUB_ENV"; else echo "EXPO_PUBLIC_BASE_URL=/$REPO" >> "$GITHUB_ENV"; fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22
