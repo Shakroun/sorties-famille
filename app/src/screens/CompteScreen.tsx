@@ -58,6 +58,14 @@ export function CompteScreen() {
     setPush('off');
   };
 
+  // Déconnexion : on efface aussi les préférences du téléphone et on revient à la page de connexion.
+  const signOut = async () => {
+    await supabase.auth.signOut();
+    await clearPrefs();
+    setUser(null);
+    router.replace('/');
+  };
+
   const deleteAccount = async () => {
     const { error } = await supabase.rpc('delete_my_account');
     if (error) { setMessage(fr.account.deleteError); setConfirmDelete(false); return; }
@@ -103,7 +111,7 @@ export function CompteScreen() {
           </View>
           <View style={styles.section}>
             <Text style={styles.value}>{user.email}</Text>
-            <Pressable onPress={() => supabase.auth.signOut()}><Text style={styles.link}>{fr.account.signOut}</Text></Pressable>
+            <Pressable onPress={signOut}><Text style={styles.link}>{fr.account.signOut}</Text></Pressable>
             {!confirmDelete ? (
               <Pressable onPress={() => setConfirmDelete(true)}><Text style={styles.danger}>{fr.account.delete}</Text></Pressable>
             ) : (

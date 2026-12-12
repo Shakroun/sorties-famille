@@ -33,7 +33,8 @@ jest.mock('../src/lib/supabase', () => ({
 jest.mock('../src/lib/push', () => ({ isPushSupported: () => mockSupported, subscribePush: (...a: any[]) => mockPush(...a) }));
 jest.mock('../src/lib/sync', () => ({ onSignedIn: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('../src/components/GoogleButton', () => ({ GoogleButton: () => { const { Text: T } = require('react-native'); return <T>Bouton Google</T>; } }));
-jest.mock('expo-router', () => ({ Link: ({ children }: any) => children, router: { replace: jest.fn() } }));
+const mockReplace = jest.fn();
+jest.mock('expo-router', () => ({ Link: ({ children }: any) => children, router: { replace: (...a: any[]) => mockReplace(...a) } }));
 
 const signedIn = () => { mockSession = { user: { id: 'u1', email: 'a@b.fr' } }; };
 
@@ -114,4 +115,14 @@ it('failed deletion keeps the user signed in and shows an error', async () => {
   await fireEvent.press(await screen.findByText('Confirmer la suppression'));
   expect(await screen.findByText(/La suppression a échoué/)).toBeTruthy();
   expect(mockSignOut).not.toHaveBeenCalled();
+});
+
+it('signing out clears the prefs and goes back to the Google sign-in page', async () => {
+  signedIn();
+  await AsyncStorage.setItem('prefs.v1', JSON.stringify({ place: { label: 'Houilles', lat: 48.9, lon: 2.1 } }));
+  await render(<CompteScreen />);
+  await fireEvent.press(await screen.findByText('Se déconnecter'));
+  await waitFor(() => expect(mockSignOut).toHaveBeenCalled());
+  await waitFor(async () => expect(await AsyncStorage.getItem('prefs.v1')).toBeNull());
+  expect(mockReplace).toHaveBeenCalledWith('/');
 });

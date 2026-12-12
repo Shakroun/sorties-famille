@@ -1,4 +1,4 @@
-import { Link, router } from 'expo-router';
+import { Link, router, Stack } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
 import { EventCard } from '../components/EventCard';
@@ -27,8 +27,16 @@ export function HomeScreen() {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session ? 'ok' : 'none'), () => setSession('none'));
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        // Déconnexion ou compte supprimé : plus de sorties affichées, retour à la connexion Google.
+        setSession('none'); setEvents(null); setFilter(null);
+        loadPrefs().then((p) => { setPrefs(p); setRadius(p.radiusKm); });
+      }
+    });
     loadPrefs().then((p) => { setPrefs(p); setRadius(p.radiusKm); });
     logActivity('visit');
+    return () => sub.subscription.unsubscribe();
   }, []);
 
   const afterSignIn = useCallback(async () => {
@@ -66,6 +74,7 @@ export function HomeScreen() {
   if (session === 'none') {
     return (
       <View style={styles.welcome}>
+        <Stack.Screen options={{ headerRight: () => null }} />
         <LogoMark size={110} />
         <Text style={styles.welcomeTitle}>{fr.home.welcomeTitle}</Text>
         <Text style={styles.welcomeText}>{fr.home.welcomeText}</Text>
