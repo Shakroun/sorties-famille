@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
 
-export type ActivityKind = 'visit' | 'weekly_click' | 'source_click' | 'attended';
+export type ActivityKind = 'visit' | 'weekly_click' | 'source_click' | 'attended' | 'share' | 'share_open';
 export type ReportReason = 'erreur' | 'annule' | 'pas_enfants';
 
 const DEVICE_KEY = 'device.id';

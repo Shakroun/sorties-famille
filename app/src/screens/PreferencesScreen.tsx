@@ -5,6 +5,7 @@ import { colors, fonts } from '../constants/ui';
 import { fr } from '../i18n/fr';
 import { getCurrentPlace, searchCommunes } from '../lib/location';
 import { DEFAULT_PREFS, loadPrefs, MAX_PLACES, savePrefs, type Place, type Prefs } from '../lib/prefs';
+import { takeReturnTo } from '../lib/returnTo';
 import { syncPrefsToAccount } from '../lib/sync';
 
 const DISTANCES = [5, 10, 20, 30, 50, 100];
@@ -68,7 +69,8 @@ export function PreferencesScreen() {
   const save = async () => {
     await savePrefs(p);
     syncPrefsToAccount(p).catch(() => undefined);
-    router.replace('/');
+    // Nouveau venu arrivé par une sortie partagée : on le ramène sur cette sortie.
+    router.replace((await takeReturnTo()) ?? '/');
   };
 
   return (

@@ -86,3 +86,8 @@ alter table profiles add constraint profiles_extra_places_shape check (
   and jsonb_array_length(extra_places) <= 3
   and length(extra_places::text) <= 2000
 );
+
+-- 4. Compteurs de partage (pour savoir si l'appli se fait connaître de bouche à oreille).
+alter table activity drop constraint if exists activity_kind_check;
+alter table activity add constraint activity_kind_check
+  check (kind in ('visit', 'weekly_click', 'source_click', 'attended', 'share', 'share_open'));

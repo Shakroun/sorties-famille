@@ -15,7 +15,7 @@ jest.mock('../src/lib/sync', () => ({ onSignedIn: (...a: any[]) => mockOnSignedI
 jest.mock('../src/lib/api', () => ({ fetchEvents: async () => [] }));
 jest.mock('../src/components/FeedbackCard', () => ({ FeedbackCard: () => null }));
 jest.mock('../src/lib/activity', () => ({ logActivity: jest.fn() }));
-jest.mock('expo-router', () => ({ Link: ({ children }: any) => children, router: { replace: (...a: any[]) => mockReplace(...a), push: jest.fn() }, Stack: { Screen: () => null } }));
+jest.mock('expo-router', () => ({ Link: ({ children }: any) => children, router: { replace: (...a: any[]) => mockReplace(...a), push: jest.fn() }, Stack: { Screen: () => null }, useLocalSearchParams: () => ({}) }));
 jest.mock('../src/components/GoogleButton', () => ({
   GoogleButton: ({ onSignedIn }: any) => {
     const { Pressable: P, Text: T } = require('react-native');

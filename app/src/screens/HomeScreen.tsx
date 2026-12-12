@@ -1,4 +1,4 @@
-import { Link, router, Stack } from 'expo-router';
+import { Link, router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { EventCard } from '../components/EventCard';
@@ -23,7 +23,13 @@ const WINDOWS: Record<Mode, (now: Date) => Window> = { today: todayWindow, tomor
 const FILTERS = ['atelier', 'spectacle', 'fete', 'nature', 'culture', 'sport'];
 
 export function HomeScreen() {
+  const { sortie } = useLocalSearchParams<{ sortie?: string }>();
   const [session, setSession] = useState<'unknown' | 'none' | 'ok'>('unknown');
+
+  // Lien partagé (/?sortie=…) : on ouvre directement la sortie, connecté ou non.
+  useEffect(() => {
+    if (typeof sortie === 'string' && sortie) router.replace({ pathname: '/event/[id]', params: { id: sortie, from: 'share' } });
+  }, [sortie]);
   const [prefs, setPrefs] = useState<Prefs | null>(null);
   const [mode, setMode] = useState<Mode>('weekend');
   const [radius, setRadius] = useState<number | null>(null);

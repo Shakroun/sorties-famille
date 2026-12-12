@@ -4,7 +4,7 @@ import { DEFAULT_PREFS } from '../src/lib/prefs';
 
 const mockFetch = jest.fn();
 let mockPrefsOver: any = {};
-beforeEach(() => { mockPrefsOver = {}; require('@react-native-async-storage/async-storage').clear(); });
+beforeEach(() => { mockPrefsOver = {}; mockParams = {}; mockRouterReplace.mockReset(); require('@react-native-async-storage/async-storage').clear(); });
 jest.mock('../src/lib/api', () => ({ fetchEvents: (...a: any[]) => mockFetch(...a) }));
 jest.mock('../src/lib/prefs', () => {
   const real = jest.requireActual('../src/lib/prefs');
@@ -18,7 +18,9 @@ jest.mock('../src/lib/activity', () => ({ logActivity: jest.fn() }));
 jest.mock('../src/lib/supabase', () => ({ supabase: { auth: { getSession: async () => ({ data: { session: { user: { id: 'u1' } } } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => undefined } } }) } } }));
 jest.mock('../src/lib/sync', () => ({ onSignedIn: jest.fn() }));
 jest.mock('../src/components/GoogleButton', () => ({ GoogleButton: () => null }));
-jest.mock('expo-router', () => ({ Link: ({ children }: any) => children, router: { push: jest.fn() }, Stack: { Screen: () => null } }));
+let mockParams: any = {};
+const mockRouterReplace = jest.fn();
+jest.mock('expo-router', () => ({ Link: ({ children }: any) => children, router: { push: jest.fn(), replace: (...a: any[]) => mockRouterReplace(...a) }, Stack: { Screen: () => null }, useLocalSearchParams: () => mockParams }));
 
 it('empty list shows widen button and refetches with radius+20', async () => {
   mockFetch.mockResolvedValue([]);
@@ -107,4 +109,11 @@ it('Map view shows the same (filtered) outings around the chosen place, and back
   expect(screen.queryByText('Conte de Noël')).toBeNull();
   await fireEvent.press(screen.getByText('📋 Liste'));
   expect(await screen.findByText('Conte de Noël')).toBeTruthy();
+});
+
+it('a shared link (/?sortie=…) opens that outing directly', async () => {
+  mockParams = { sortie: 'oa:1' };
+  mockFetch.mockResolvedValue([]);
+  await render(<HomeScreen />);
+  await waitFor(() => expect(mockRouterReplace).toHaveBeenCalledWith({ pathname: '/event/[id]', params: { id: 'oa:1', from: 'share' } }));
 });

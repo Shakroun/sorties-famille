@@ -1,12 +1,18 @@
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ageLabel, priceLabel } from '../components/EventCard';
+import { GoogleButton } from '../components/GoogleButton';
 import { catStyle, colors, fonts } from '../constants/ui';
 import { fr } from '../i18n/fr';
 import { logActivity, reportEvent, type ReportReason } from '../lib/activity';
 import { fetchEvent, type EventItem } from '../lib/api';
 import { googleCalendarUrl, icsContent } from '../lib/calendar';
+import { setReturnTo } from '../lib/returnTo';
 import { safeUrl } from '../lib/safeUrl';
+import { copyLink, shareEvent, shareText, smsUrl, whatsappUrl } from '../lib/share';
+import { supabase } from '../lib/supabase';
+import { onSignedIn } from '../lib/sync';
 import { fullDay, hourLabel } from '../lib/dates';
 import { defaultReminders, getSaved, REMIND_CODES, saveEvent, setReminders, unsaveEvent, type RemindCode } from '../lib/saved';
 
@@ -29,12 +35,24 @@ export function EventScreen({ id, from }: { id: string; from?: string }) {
   const [remind, setRemind] = useState<RemindCode[]>([]);
   const [reporting, setReporting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [askSignIn, setAskSignIn] = useState(false);
+  const [shareMenu, setShareMenu] = useState(false);
 
   useEffect(() => {
     fetchEvent(id).then(setEvent);
     getSaved(id).then((row) => { setSaved(!!row); if (row) setRemind(row.remind ?? []); }).catch(() => undefined);
     if (from === 'weekly') logActivity('weekly_click', id);
+    if (from === 'share') logActivity('share_open', id);
+    supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session), () => setSignedIn(false));
   }, [id, from]);
+
+  // Connexion depuis une sortie partagée : préférences d'abord, puis retour sur cette sortie.
+  const afterSignIn = async () => {
+    await onSignedIn().catch(() => undefined);
+    await setReturnTo(`/event/${encodeURIComponent(id)}`);
+    router.replace('/preferences');
+  };
 
   if (event === undefined) return null;
   if (event === null) {
@@ -56,6 +74,7 @@ export function EventScreen({ id, from }: { id: string; from?: string }) {
   const mapQuery = encodeURIComponent(street || event.commune || '');
 
   const toggleSave = async () => {
+    if (!signedIn) { setAskSignIn(true); return; }
     const next = !saved;
     setSaved(next);
     try {
@@ -87,6 +106,19 @@ export function EventScreen({ id, from }: { id: string; from?: string }) {
     Linking.openURL(googleCalendarUrl(event, appUrl));
   };
 
+  const share = async () => {
+    logActivity('share', event.id);
+    const r = await shareEvent(event, appUrl);
+    if (r === 'fallback') setShareMenu(!shareMenu);
+  };
+
+  const signInBox = (text: string) => (
+    <View style={styles.invite}>
+      <Text style={styles.inviteText}>{text}</Text>
+      <GoogleButton onSignedIn={afterSignIn} />
+    </View>
+  );
+
   const report = async (reason: ReportReason) => {
     try {
       const r = await reportEvent(event.id, reason);
@@ -99,6 +131,7 @@ export function EventScreen({ id, from }: { id: string; from?: string }) {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      {signedIn === false && from === 'share' ? signInBox(fr.event.sharedWelcome) : null}
       <View style={[styles.hero, { backgroundColor: cat.tint }]}>
         <View style={[styles.sticker, { backgroundColor: cat.color }]}><Text style={{ fontSize: 30 }}>{cat.emoji}</Text></View>
         <View style={styles.heroTags}>
@@ -136,6 +169,7 @@ export function EventScreen({ id, from }: { id: string; from?: string }) {
       <Pressable style={[styles.secondary, saved && styles.secondaryDone]} onPress={toggleSave}>
         <Text style={styles.secondaryText}>{saved ? fr.event.saved : fr.event.save}</Text>
       </Pressable>
+      {askSignIn && !signedIn && from !== 'share' ? signInBox(fr.event.signInToSave) : null}
       {saved ? (
         <View style={styles.remindBox}>
           <Text style={styles.remindTitle}>{fr.event.remindTitle}</Text>
@@ -155,6 +189,22 @@ export function EventScreen({ id, from }: { id: string; from?: string }) {
       <Pressable style={styles.outline} onPress={addToCalendar}>
         <Text style={styles.outlineText}>{fr.event.calendar}</Text>
       </Pressable>
+      <Pressable style={styles.outline} onPress={share}>
+        <Text style={styles.outlineText}>{fr.event.share}</Text>
+      </Pressable>
+      {shareMenu ? (
+        <View style={styles.shareRow}>
+          <Pressable style={[styles.shareBtn, { backgroundColor: '#25D366' }]} onPress={() => Linking.openURL(whatsappUrl(shareText(event, appUrl)))}>
+            <Text style={[styles.shareText, { color: '#FFFFFF' }]}>{fr.event.shareWhatsapp}</Text>
+          </Pressable>
+          <Pressable style={styles.shareBtn} onPress={() => Linking.openURL(smsUrl(shareText(event, appUrl)))}>
+            <Text style={styles.shareText}>{fr.event.shareSms}</Text>
+          </Pressable>
+          <Pressable style={styles.shareBtn} onPress={async () => { if (await copyLink(event, appUrl)) setMessage(fr.event.shareCopied); }}>
+            <Text style={styles.shareText}>{fr.event.shareCopy}</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       <Pressable onPress={() => setReporting(!reporting)} style={{ alignSelf: 'center', padding: 10 }}>
         <Text style={styles.reportLink}>{fr.event.report}</Text>
@@ -189,6 +239,11 @@ const styles = StyleSheet.create({
   rowLink: { textDecorationLine: 'underline' },
   rowDetail: { fontFamily: fonts.body, fontSize: 14, color: colors.inkSoft, marginTop: 1 },
   summary: { fontFamily: fonts.body, fontSize: 16, lineHeight: 24, color: colors.ink, paddingHorizontal: 4 },
+  invite: { backgroundColor: '#FFF6DA', borderRadius: 20, borderWidth: 1, borderColor: '#F2D58A', padding: 16, gap: 12, alignItems: 'center' },
+  inviteText: { fontFamily: fonts.bodySemi, fontSize: 15, lineHeight: 21, color: colors.ink, textAlign: 'center' },
+  shareRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
+  shareBtn: { paddingHorizontal: 16, paddingVertical: 11, borderRadius: 999, backgroundColor: '#EEF2FC' },
+  shareText: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink },
   book: { backgroundColor: '#FFF1D6', borderWidth: 1.5, borderColor: '#E0A23A', paddingVertical: 13, borderRadius: 999, alignItems: 'center' },
   bookText: { fontFamily: fonts.bodyBold, fontSize: 16, color: '#8A5300' },
   primary: { backgroundColor: colors.ink, paddingVertical: 15, borderRadius: 999, alignItems: 'center' },

@@ -17,7 +17,16 @@ const perf = `<link rel="preload" href="${base}/fonts/Baloo2_700Bold.woff2" as="
   + `<link rel="preload" href="${base}/fonts/NunitoSans_400Regular.woff2" as="font" type="font/woff2" crossorigin/>`
   + (supabase ? `<link rel="preconnect" href="${supabase}" crossorigin/>` : '')
   + `<style>${fontCss}</style>`;
-const head = perf + `<link rel="manifest" href="${base}/manifest.json"/><link rel="apple-touch-icon" href="${base}/icon-192.png"/><meta name="theme-color" content="#0E6E73"/><meta name="apple-mobile-web-app-capable" content="yes"/>`;
+// Aperçu des liens partagés (WhatsApp, SMS, réseaux) : titre, phrase et image.
+const site = (process.env.EXPO_PUBLIC_SITE_ORIGIN ?? 'https://sortiesenfamille.github.io') + base;
+const ogDesc = 'Ateliers, spectacles, fêtes de quartier : les sorties en famille près de chez vous, réunies chaque semaine.';
+const og = `<meta name="description" content="${ogDesc}"/>`
+  + `<meta property="og:type" content="website"/><meta property="og:site_name" content="Sorties en famille"/>`
+  + `<meta property="og:title" content="Une sortie en famille, ça vous tente ?"/>`
+  + `<meta property="og:description" content="${ogDesc}"/>`
+  + `<meta property="og:image" content="${site}/og.png"/><meta property="og:image:width" content="1200"/><meta property="og:image:height" content="630"/>`
+  + `<meta property="og:locale" content="fr_FR"/><meta name="twitter:card" content="summary_large_image"/>`;
+const head = og + perf + `<link rel="manifest" href="${base}/manifest.json"/><link rel="apple-touch-icon" href="${base}/icon-192.png"/><meta name="theme-color" content="#0E6E73"/><meta name="apple-mobile-web-app-capable" content="yes"/>`;
 
 // Politique de sécurité du contenu : seul notre code, Google (connexion), Supabase et l'API Adresse sont autorisés.
 // Les scripts en ligne générés par Expo sont autorisés un par un par leur empreinte (jamais « unsafe-inline »).

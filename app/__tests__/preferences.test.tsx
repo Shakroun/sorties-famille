@@ -8,7 +8,8 @@ jest.mock('../src/lib/location', () => ({
   searchCommunes: async () => [{ label: 'Houilles', insee: '78311', lat: 48.92, lon: 2.18 }],
 }));
 jest.mock('../src/lib/sync', () => ({ syncPrefsToAccount: jest.fn().mockResolvedValue(undefined) }));
-jest.mock('expo-router', () => ({ router: { replace: jest.fn() } }));
+const mockReplace = jest.fn();
+jest.mock('expo-router', () => ({ router: { replace: (...a: any[]) => mockReplace(...a) } }));
 
 beforeEach(() => AsyncStorage.clear());
 
@@ -49,4 +50,12 @@ it('adds a named extra place (up to 3) and removes it', async () => {
   expect(saved.places[0]).toMatchObject({ name: 'Chez mamie', label: 'Houilles' });
   await fireEvent.press(screen.getByLabelText('Retirer Chez mamie'));
   expect(screen.queryByText('📍 Chez mamie · Houilles')).toBeNull();
+});
+
+it('after saving, goes back to the shared outing the newcomer came from', async () => {
+  await AsyncStorage.setItem('prefs.v1', JSON.stringify({ place: { label: 'Sartrouville', lat: 48.9, lon: 2.1 } }));
+  await require('../src/lib/returnTo').setReturnTo('/event/oa%3A1');
+  await render(<PreferencesScreen />);
+  await fireEvent.press(await screen.findByText('Enregistrer'));
+  await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/event/oa%3A1'));
 });

@@ -65,3 +65,10 @@ def test_extra_places_owner_only_and_at_most_three(db):
     n = db.execute("update profiles set extra_places = '[]' where user_id = %s", (other,)).rowcount
     db.execute("reset role")
     assert n == 0
+
+
+def test_share_counters_accepted(db):
+    for kind in ("share", "share_open"):
+        db.execute("insert into activity (device_id, kind, event_id) values ('d', %s, 'e1')", (kind,))
+    with pytest.raises(psycopg.errors.CheckViolation):
+        db.execute("insert into activity (device_id, kind) values ('d', 'nimporte')")
