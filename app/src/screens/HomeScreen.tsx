@@ -10,6 +10,7 @@ import { fr } from '../i18n/fr';
 import { logActivity } from '../lib/activity';
 import { fetchEvents, type EventItem } from '../lib/api';
 import { dayKey, fullDay, nextDaysWindow, weekendWindow } from '../lib/dates';
+import { cacheKey, readCache, writeCache } from '../lib/eventsCache';
 import { loadPrefs, type Prefs } from '../lib/prefs';
 import { supabase } from '../lib/supabase';
 import { onSignedIn } from '../lib/sync';
@@ -49,12 +50,17 @@ export function HomeScreen() {
 
   const load = useCallback(async () => {
     if (!prefs || radius == null || !prefs.place) return;
-    setEvents(null); setError(false);
+    setError(false);
+    const key = cacheKey(mode, prefs.place, radius);
+    const cached = await readCache(key);
+    setEvents(cached && cached.length ? cached : null);  // affichage immédiat si on a déjà une liste
     const now = new Date();
     try {
-      setEvents(await fetchEvents(prefs, mode === 'weekend' ? weekendWindow(now) : nextDaysWindow(now), radius));
+      const fresh = await fetchEvents(prefs, mode === 'weekend' ? weekendWindow(now) : nextDaysWindow(now), radius);
+      setEvents(fresh);
+      writeCache(key, fresh);
     } catch {
-      setError(true); setEvents([]);
+      if (!cached?.length) { setError(true); setEvents([]); }
     }
   }, [prefs, mode, radius]);
 

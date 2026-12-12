@@ -62,7 +62,7 @@ def _to_events(raw: dict, agenda_uid: str, now: datetime) -> list[Event]:
 
 
 def fetch_openagenda(agenda_uid: str, key: str, session, now: datetime | None = None,
-                     geocache: dict | None = None) -> tuple[list[Event], str]:
+                     geocache: dict | None = None, geocode: bool = True) -> tuple[list[Event], str]:
     now = now or datetime.now(timezone.utc)
     title = ""
     try:
@@ -86,4 +86,4 @@ def fetch_openagenda(agenda_uid: str, key: str, session, now: datetime | None = 
         if not after or not data.get("events"):
             break
         params["after[]"] = after
-    return fill_coords(events, session, geocache if geocache is not None else {}), title
+    return (fill_coords(events, session, geocache if geocache is not None else {}) if geocode else events), title

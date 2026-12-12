@@ -22,3 +22,19 @@ it('empty list shows widen button and refetches with radius+20', async () => {
   await fireEvent.press(btn);
   await waitFor(() => expect(mockFetch).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), 50));
 });
+
+it('shows the last known outings instantly, then refreshes them', async () => {
+  const AsyncStorage = require('@react-native-async-storage/async-storage');
+  const { makeEvent } = require('../test-utils/makeEvent');
+  const { cacheKey } = require('../src/lib/eventsCache');
+  const place = { label: 'Houilles', lat: 48.9, lon: 2.1 };
+  await AsyncStorage.setItem(cacheKey('weekend', place, 30), JSON.stringify([makeEvent({ id: 'old', title: 'Sortie déjà connue', starts_at: '2099-01-03T10:00:00Z', ends_at: '2099-01-03T12:00:00Z' })]));
+  let resolve: (v: any) => void = () => undefined;
+  mockFetch.mockImplementation(() => new Promise((r) => { resolve = r; }));
+  await render(<HomeScreen />);
+  expect(await screen.findByText('Sortie déjà connue')).toBeTruthy();
+  const { act } = require('@testing-library/react-native');
+  await act(async () => { resolve([makeEvent({ id: 'new', title: 'Sortie toute fraîche' })]); });
+  expect(await screen.findByText('Sortie toute fraîche')).toBeTruthy();
+  expect(screen.queryByText('Sortie déjà connue')).toBeNull();
+});

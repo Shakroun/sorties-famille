@@ -6,7 +6,15 @@ import { join } from 'node:path';
 
 const dist = process.argv[2] ?? 'dist';
 const base = process.env.EXPO_PUBLIC_BASE_URL ?? '';
-const head = `<link rel="manifest" href="${base}/manifest.json"/><link rel="apple-touch-icon" href="${base}/icon-192.png"/><meta name="theme-color" content="#0E6E73"/><meta name="apple-mobile-web-app-capable" content="yes"/>`;
+const FONTS = ['Baloo2_700Bold', 'Baloo2_600SemiBold', 'NunitoSans_400Regular', 'NunitoSans_600SemiBold', 'NunitoSans_700Bold'];
+// Polices allégées (latin/français, WOFF2) : affichage immédiat avec une police système, puis remplacement.
+const fontCss = FONTS.map((f) => `@font-face{font-family:'${f}';src:url('${base}/fonts/${f}.woff2') format('woff2');font-display:swap}`).join('');
+const supabase = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
+const perf = `<link rel="preload" href="${base}/fonts/Baloo2_700Bold.woff2" as="font" type="font/woff2" crossorigin/>`
+  + `<link rel="preload" href="${base}/fonts/NunitoSans_400Regular.woff2" as="font" type="font/woff2" crossorigin/>`
+  + (supabase ? `<link rel="preconnect" href="${supabase}" crossorigin/>` : '')
+  + `<style>${fontCss}</style>`;
+const head = perf + `<link rel="manifest" href="${base}/manifest.json"/><link rel="apple-touch-icon" href="${base}/icon-192.png"/><meta name="theme-color" content="#0E6E73"/><meta name="apple-mobile-web-app-capable" content="yes"/>`;
 
 // Politique de sécurité du contenu : seul notre code, Google (connexion), Supabase et l'API Adresse sont autorisés.
 // Les scripts en ligne générés par Expo sont autorisés un par un par leur empreinte (jamais « unsafe-inline »).

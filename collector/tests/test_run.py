@@ -86,3 +86,16 @@ def test_exit_code_signals_a_failed_collection():
     assert exit_code({"fetched": 0, "kept": 0, "stored": 0, "errors": 3}) == 1
     assert exit_code({"fetched": 10, "kept": 5, "stored": 5, "errors": 1}) == 0
     assert exit_code({"fetched": 0, "kept": 0, "stored": 0, "errors": 0}) == 1
+
+
+def test_rejected_events_are_never_geocoded():
+    """La localisation (lente : une requête par adresse) ne se fait que pour les sorties retenues."""
+    csv_text = (FIX / "datatourisme_sample.csv").read_text().strip() + "\n" + \
+        "https://data.datatourisme.fr/9,Conseil municipal,X,X,2099-01-10,2099-01-10,Rue A,78500,Nulleville,1,,,https://v.fr,Séance publique\n"
+    client = FakeClient()
+    with rm.Mocker() as m:
+        _mock(m)
+        m.get("https://ex.org/dt.csv", text=csv_text)
+        run(CFG, client, requests.Session())
+        geocoded = [r.qs.get("q", [""])[0] for r in m.request_history if "api-adresse" in r.url]
+    assert not any("nulleville" in q for q in geocoded)

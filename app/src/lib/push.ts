@@ -13,6 +13,13 @@ function urlBase64ToUint8Array(b64: string): Uint8Array {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
 
+/** Service worker : notifications + cache des fichiers de l'appli (chargement quasi instantané ensuite). */
+export function registerServiceWorker(): void {
+  const nav = (globalThis as any).navigator;
+  if (!nav?.serviceWorker) return;
+  nav.serviceWorker.register(`${BASE}/sw.js`).catch(() => undefined);
+}
+
 /** Abonne le navigateur aux notifications web et enregistre l'abonnement sur le profil. */
 export async function subscribePush(): Promise<PushSubscriptionJSON | null> {
   if (!isPushSupported()) return null;

@@ -13,6 +13,7 @@ import requests
 
 from collector.classify import classify
 from collector.dedupe import merge
+from collector.geocode import fill_coords
 from collector.discover_agendas import load_uids
 from collector.sources.datatourisme import fetch_datatourisme, resolve_csv_url
 from collector.sources.openagenda import fetch_openagenda
@@ -31,7 +32,7 @@ def run(cfg: dict, client, session) -> dict:
 
     for uid in cfg.get("agendas") or []:
         try:
-            events, title = fetch_openagenda(uid, cfg["openagenda_key"], session, now=now, geocache=geocache)
+            events, title = fetch_openagenda(uid, cfg["openagenda_key"], session, now=now, geocache=geocache, geocode=False)
         except Exception as exc:
             log.error("OpenAgenda %s : %s", uid, exc)
             stats["errors"] += 1
@@ -46,7 +47,7 @@ def run(cfg: dict, client, session) -> dict:
             if not url:
                 raise RuntimeError("export CSV des événements introuvable sur data.gouv.fr")
             log.info("DATAtourisme : %s", url)
-            events = fetch_datatourisme(url, session, now=now, geocache=geocache)
+            events = fetch_datatourisme(url, session, now=now, geocache=geocache, geocode=False)
             stats["fetched"] += len(events)
             kept += [c for c in (classify(e) for e in events) if c]
             succeeded.append(("datatourisme", ""))
@@ -54,6 +55,8 @@ def run(cfg: dict, client, session) -> dict:
             log.error("DATAtourisme : %s", exc)
             stats["errors"] += 1
 
+    # On ne localise qu'après le tri : les sorties écartées ne coûtent aucune requête.
+    kept = fill_coords(kept, session, geocache)
     merged = merge(kept)
     stats["kept"] = len(merged)
     stats["stored"] = upsert_events(client, merged, seen_at)

@@ -76,7 +76,7 @@ def _float(s):
 
 
 def fetch_datatourisme(csv_url: str, session, now: datetime | None = None,
-                       geocache: dict | None = None) -> list[Event]:
+                       geocache: dict | None = None, geocode: bool = True) -> list[Event]:
     now = now or datetime.now(timezone.utc)
     r = session.get(csv_url, timeout=120)
     r.raise_for_status()
@@ -110,7 +110,7 @@ def fetch_datatourisme(csv_url: str, session, now: datetime | None = None,
             organizer=_get(row, "organizer", "organisateur"),
             image_license_open=True,
         ))
-    return fill_coords(events, session, geocache if geocache is not None else {})
+    return fill_coords(events, session, geocache if geocache is not None else {}) if geocode else events
 
 
 def _official_row(row: dict, now: datetime) -> list[Event]:

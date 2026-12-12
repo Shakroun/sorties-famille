@@ -3,8 +3,9 @@ import { NunitoSans_400Regular, NunitoSans_600SemiBold, NunitoSans_700Bold } fro
 import { useFonts } from 'expo-font';
 import { useEffect, useState } from 'react';
 import { isStandalone, resetIfFreshInstall } from '../lib/freshInstall';
+import { registerServiceWorker } from '../lib/push';
 import { Link, Stack } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { InstallBanner } from '../components/InstallBanner';
 import { LogoMark } from '../components/Logo';
 import { colors, fonts } from '../constants/ui';
@@ -39,9 +40,10 @@ function HeaderLinks() {
 }
 
 export default function RootLayout() {
-  const [loaded] = useFonts({ Baloo2_600SemiBold, Baloo2_700Bold, NunitoSans_400Regular, NunitoSans_600SemiBold, NunitoSans_700Bold });
+  // Sur le web, les polices allégées sont déclarées dans la page (font-display: swap) : rien à attendre.
+  const [loaded] = useFonts(Platform.OS === 'web' ? {} : { Baloo2_600SemiBold, Baloo2_700Bold, NunitoSans_400Regular, NunitoSans_600SemiBold, NunitoSans_700Bold });
   const [ready, setReady] = useState(false);
-  useEffect(() => { resetIfFreshInstall(isStandalone()).finally(() => setReady(true)); }, []);
+  useEffect(() => { resetIfFreshInstall(isStandalone()).finally(() => setReady(true)); registerServiceWorker(); }, []);
   if (!loaded || !ready) return <View style={{ flex: 1, backgroundColor: colors.paper }} />;
   return (
     <View style={{ flex: 1, backgroundColor: colors.paper }}>
